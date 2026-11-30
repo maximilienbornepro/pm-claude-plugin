@@ -652,7 +652,8 @@ def write_xlsx(data, out, template=None):
             end = D(data["start"]) + dt.timedelta(weeks=int(data.get("weeks", 14)))
             tasks.append((lane, it.get("label", "Run"), it["start"], end.isoformat(), it))
     for v in data.get("vlines", []):
-        tasks.append((data.get("vlines_domain", "Jalons"), v.get("label", ""), v["date"], v["date"], v))
+        tasks.append((data.get("vlines_domain", "Milestones" if str(data.get("lang", "")).startswith("en") else "Jalons"),
+                      v.get("label", ""), v["date"], v["date"], v))
     if len(tasks) > LAST - FIRST + 1:
         raise SystemExit(f"{len(tasks)} elements : le template n'a que {LAST - FIRST + 1} lignes (8 a 127).")
     C = re.compile(r'<c r="([A-Z]+)(\d+)"([^>]*?)(?:/>|>(.*?)</c>)', re.S)
@@ -680,8 +681,9 @@ def write_xlsx(data, out, template=None):
 
     # en-tete ; colonnes : Section (B, fusionnee par section) | Tache (E, colonnes C-D masquees)
     # | Equipe | Porteur | Entite | Avancement | Debut | Fin
-    editrow(6, {"B": "Section", "C": "", "D": "", "E": "Tâche", "F": "Équipe", "G": "Porteur",
-                "H": "Entité", "I": "Avancement", "J": "Début", "K": "Fin"})
+    en = str(data.get("lang", "fr")).lower().startswith("en")
+    editrow(6, dict(zip("BCDEFGHIJK", ["Section", "", "", "Task", "Team", "Owner", "Entity", "Progress", "Start", "End"]
+                         if en else ["Section", "", "", "Tâche", "Équipe", "Porteur", "Entité", "Avancement", "Début", "Fin"])))
     s = re.sub(r'<col min="2" max="4" ([^>]*?)/>',
                lambda m: f'<col min="2" max="2" {m.group(1)}/><col min="3" max="4" {m.group(1)} hidden="1"/>', s, count=1)
     s = re.sub(r'<col min="5" max="5" width="[\d.]+"', '<col min="5" max="5" width="52"', s, count=1)

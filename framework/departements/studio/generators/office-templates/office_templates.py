@@ -123,6 +123,179 @@ def inject_cache(path):
                 data = xml.encode("utf-8")
             out.writestr(info, data)
 
+# ---------------------------------------------------------------- language of the deliverables
+# The builders write French; with profile.yml > lang: en, localize() translates every cell, formula,
+# conditional format, drop-down list, sheet name and footer just before saving.
+LANG = "fr"
+EN = {
+    # sheets, titles, purposes, frequencies
+    "Registre": "Register", "Matrice": "Matrix", "Périmètre": "Scope", "Synthèse": "Summary", "À propos": "About",
+    "Registre des risques": "Risk register", "Matrice des risques": "Risk matrix", "Matrice RACI": "RACI matrix",
+    "Synthèse du périmètre": "Scope summary", "Mode d'emploi du classeur": "How to use this workbook",
+    "Risques de la mission, avec leur probabilité, leur impact, la parade et son porteur.":
+        "Project risks, with their likelihood, impact, mitigation and owner.",
+    "Nombre de risques ouverts par probabilité et impact (hors risques clos).":
+        "Number of open risks by likelihood and impact (closed risks excluded).",
+    "Qui fait quoi sur chaque activité de la mission.": "Who does what on each project activity.",
+    "Extrait de la matrice RACI pour ce rôle.": "Extract of the RACI matrix for this role.",
+    "Chantiers et jalons de la mission, à la semaine.": "Workstreams and milestones, week by week.",
+    "Ce que la mission couvre, ce qu'elle exclut, et ce qui reste à arbitrer.":
+        "What the project covers, what it excludes, and what is still to decide.",
+    "Calculée à partir de l'onglet Périmètre.": "Computed from the Scope sheet.",
+    "à chaque revue des sujets": "at each topics review", "automatique": "automatic",
+    "à chaque changement d'organisation": "at each organisation change", "avec la matrice": "with the matrix",
+    "chaque semaine": "weekly", "à chaque arbitrage": "at each decision",
+    # column headers
+    "Catégorie": "Category", "Risque": "Risk", "Probabilité": "Likelihood", "Criticité": "Criticality",
+    "Détail et parade": "Detail and mitigation", "Porteur": "Owner", "Statut": "Status", "Échéance": "Due date",
+    "Dernière revue": "Last review", "Activité": "Activity", "Contrôle": "Check", "Commentaire": "Comment",
+    "Chantier / jalon": "Workstream / milestone", "Début": "Start", "Fin": "End", "Avancement": "Progress",
+    "Domaine": "Area", "Exigence": "Requirement", "Priorité": "Priority", "Validé <CLIENT>": "Approved by <CLIENT>",
+    "Validation <CLIENT>": "<CLIENT> approval", "Exigences": "Requirements", "Par statut": "By status",
+    "Probabilité  ↓   /   Impact  →": "Likelihood  ↓   /   Impact  →",
+    # drop-down values
+    "Faible": "Low", "Moyen": "Medium", "Élevé": "High",
+    "Organisation": "Organisation", "Sécurité": "Security", "Technique": "Technical", "Contractuel": "Contractual",
+    "Qualité": "Quality", "Ouvert": "Open", "En traitement": "In progress", "Sous contrôle": "Under control",
+    "Clos": "Closed", "Chantier": "Workstream", "Jalon": "Milestone", "À venir": "Planned", "En cours": "In progress",
+    "En retard": "Late", "Fait": "Done", "Inclus": "In scope", "Exclu": "Out of scope", "À arbitrer": "To decide",
+    "Ultérieure": "Later", "Indispensable": "Must have", "Important": "Should have", "Souhaitable": "Could have",
+    "Hors V1": "Not in V1", "Oui": "Yes", "Non": "No", "En attente": "Pending",
+    "A manquant": "A missing", "Plusieurs A": "Several A",
+    # legends and notes
+    "Criticité = probabilité × impact (Faible 1, Moyen 2, Élevé 3). Rouge : 6 et plus ; sable : 3 à 4 ; vert : 1 à 2.":
+        "Criticality = likelihood × impact (Low 1, Medium 2, High 3). Red: 6 and above; sand: 3 to 4; green: 1 to 2.",
+    "R = réalise  ·  A = décide et rend compte (un seul par activité)  ·  C = consulté  ·  I = informé  ·  A/R = décide et réalise":
+        "R = Responsible  ·  A = Accountable (one per activity)  ·  C = Consulted  ·  I = Informed  ·  A/R = Accountable and responsible",
+    "Barre noire = part réalisée (avancement) · gris = reste à faire · ◆ = jalon · colonne ivoire = semaine en cours":
+        "Black bar = done (progress) · grey = remaining · ◆ = milestone · ivory column = current week",
+    "Ce qu'il réalise (R)": "What they do (R)", "Ce dont il rend compte (A)": "What they are accountable for (A)",
+    "Où il est consulté (C)": "Where they are consulted (C)", "Ce dont il est informé (I)": "What they are informed of (I)",
+    # « À propos » sheets
+    "À quoi sert ce classeur": "What this workbook is for", "Objet": "Purpose", "Où il vit": "Where it lives",
+    "Mise à jour": "Updates", "Échelles": "Scales", "Règles": "Rules", "Un risque": "A risk",
+    "Lecture par les outils": "Read by the tools", "Un seul A": "One A only", "Onglets par rôle": "Role sheets",
+    "Rôles": "Roles", "Lien avec le planning": "Link with the planning", "Saisie": "Input", "Dates": "Dates",
+    "Une exigence": "A requirement", "Validation": "Approval",
+    "Recenser les risques de la mission <CLIENT>, les évaluer et suivre leur parade jusqu'à la clôture.":
+        "List the <CLIENT> project risks, assess them and follow their mitigation until closure.",
+    "SharePoint de la mission · 02 - Project Management / 06 - Risques. Partagé avec <CLIENT>.":
+        "Project SharePoint · 02 - Project Management / 06 - Risques. Shared with <CLIENT>.",
+    "À chaque revue des sujets (routine review-risks) et en comité.": "At each topics review (review-risks routine) and in steering committee.",
+    "Faible : peu probable sur la mission · Moyen : plausible · Élevé : attendu sans action.":
+        "Low: unlikely on this project · Medium: plausible · High: expected without action.",
+    "Faible : gêne sans effet sur les jalons · Moyen : décale un jalon interne · Élevé : touche un jalon client, le budget ou la sécurité.":
+        "Low: no effect on milestones · Medium: delays an internal milestone · High: hits a client milestone, the budget or security.",
+    "Calculée : probabilité × impact, de 1 à 9. Ne pas saisir à la main.": "Computed: likelihood × impact, from 1 to 9. Do not type it.",
+    "Ouvert → En traitement → Sous contrôle → Clos. Un risque clos reste dans le registre, barré.":
+        "Open → In progress → Under control → Closed. A closed risk stays in the register, struck through.",
+    "Un intitulé court qui dit ce qui peut arriver, une parade concrète et un porteur nommé.":
+        "A short title saying what may happen, a concrete mitigation and a named owner.",
+    "En-têtes en ligne 6, données à partir de la ligne 7 (profiles/<mission>/risks.yml). Ne pas insérer de lignes au-dessus.":
+        "Headers on row 6, data from row 7 (profiles/<mission>/risks.yml). Do not insert rows above.",
+    "Fixer qui réalise, décide, est consulté ou informé sur chaque activité de la mission.":
+        "Set who does, decides, is consulted or informed on each project activity.",
+    "SharePoint de la mission · 02 - Project Management / 02 - Gouvernance. Partagé et validé avec <CLIENT>.":
+        "Project SharePoint · 02 - Project Management / 02 - Gouvernance. Shared and approved with <CLIENT>.",
+    "À chaque changement d'organisation ; revue en comité de pilotage.": "At each organisation change; reviewed in steering committee.",
+    "Chaque activité a exactement un A (ou A/R). La colonne Contrôle le vérifie.": "Each activity has exactly one A (or A/R). The Check column verifies it.",
+    "Extraits de la matrice, régénérés avec elle : ne pas les modifier à la main.": "Extracts of the matrix, rebuilt with it: do not edit them by hand.",
+    "Les rôles côté <CLIENT> sont à confirmer en cadrage.": "<CLIENT> roles are to be confirmed during scoping.",
+    "Donner la vue d'ensemble des chantiers et jalons de la mission, partagée avec <CLIENT> et reprise dans les supports de comité.":
+        "Give the overall view of workstreams and milestones, shared with <CLIENT> and used in committee decks.",
+    "SharePoint de la mission · 02 - Project Management / 03 - Roadmap.": "Project SharePoint · 02 - Project Management / 03 - Roadmap.",
+    "Le planning détaillé est le Gantt Excel du dossier 04 - Planning. Cette roadmap en est la vue client, au niveau chantier, rangée par sections.":
+        "The detailed planning is the Excel Gantt in folder 04 - Planning. This roadmap is its client view, by workstream, grouped in sections.",
+    "Chaque semaine, après le point hebdo.": "Every week, after the weekly meeting.",
+    "Un chantier a un début et une fin ; un jalon n'a qu'une date de fin. Les barres et les ◆ se dessinent seuls.":
+        "A workstream has a start and an end; a milestone only has an end date. Bars and ◆ draw themselves.",
+    "Les dates au-delà du cadrage sont des hypothèses de départ, à remplacer.": "Dates beyond scoping are starting assumptions, to replace.",
+    "Arrêter avec <CLIENT> le périmètre de la mission : inclus, exclu, à arbitrer, et la version visée.":
+        "Agree the project scope with <CLIENT>: in scope, out of scope, to decide, and the target version.",
+    "SharePoint de la mission · 02 - Project Management / 05 - Perimetre. Document de référence contractuel.":
+        "Project SharePoint · 02 - Project Management / 05 - Perimetre. Contractual reference document.",
+    "À chaque arbitrage ; validé par le sponsor avant la GATE 1.": "At each decision; approved by the sponsor before GATE 1.",
+    "Une ligne = une exigence vérifiable, avec sa source (atelier, cahier des charges, mail…).":
+        "One row = one verifiable requirement, with its source (workshop, specification, email…).",
+    "La colonne « Validé <CLIENT> » ne passe à Oui que sur accord écrit du sponsor ou du Product Owner.":
+        "The « Approved by <CLIENT> » column turns to Yes only on written approval from the sponsor or the Product Owner.",
+}
+EN_SHEETS = {k: EN[k] for k in ("Registre", "Matrice", "Périmètre", "Synthèse", "À propos")}
+EN_PHRASES = [("  ·  Propriétaire : ", "  ·  Owner: "), ("  ·  Mise à jour : ", "  ·  Updated: "),
+              ("  ·  Version du ", "  ·  Version of "), ("  ·  Confidentiel", "  ·  Confidential"),
+              ("  ·  Les lignes fournies sont des exemples à remplacer", "  ·  Rows provided are examples to replace"),
+              (" · Confidentiel", " · Confidential"), ("à confirmer", "to be confirmed")]
+EN_MONTHS = dict(zip(["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+                     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]))
+FR_OF = {v: k for k, v in EN.items()}
+
+
+def _en_text(v):
+    import re
+    if not isinstance(v, str) or not v:
+        return v
+    key = v.replace(CLIENT, "<CLIENT>") if CLIENT else v
+    if key in EN:
+        return T(EN[key])
+    if v.startswith("="):  # formula: quoted literals and sheet references
+        def lit(m):
+            t = m.group(1)
+            if t.endswith(" : ") and t[:-3] in EN:  # "Ouvert : "&COUNTIF(...)
+                return '"' + EN[t[:-3]] + ': "'
+            if t.startswith("<>") and t[2:] in EN:  # "<>Clos"
+                return '"<>' + EN[t[2:]] + '"'
+            return '"' + EN.get(t, t) + '"'
+        v = re.sub(r'"([^"]*)"', lit, v)
+        for fr, en in EN_SHEETS.items():
+            v = v.replace(f"{fr}!", f"'{en}'!" if " " in en else f"{en}!")
+        return v
+    for fr, en in EN_PHRASES:
+        v = v.replace(fr, en)
+    m = re.fullmatch(r"(.+) : (\d+)", v)
+    if m and m.group(1) in EN:
+        return f"{EN[m.group(1)]}: {m.group(2)}"
+    m = re.fullmatch(r"(\S+) (\d\d)", v)
+    if m and m.group(1) in EN_MONTHS:
+        return f"{EN_MONTHS[m.group(1)]} {m.group(2)}"
+    for fr, en in EN.items():  # « Mise à jour : chaque semaine » style tails inside the meta line
+        if len(fr) > 6 and f": {fr}" in v:
+            v = v.replace(f": {fr}", f": {en}")
+    return v
+
+
+def localize(wb):
+    """Translate the finished workbook to English when the mission's deliverables are in English."""
+    if LANG != "en":
+        return
+    for ws in wb.worksheets:
+        old = ws.title
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str):
+                    c.value = _en_text(c.value)
+        for rng in ws.conditional_formatting:
+            for rule in rng.rules:
+                rule.formula = [_en_text("=" + f)[1:] for f in (rule.formula or [])]
+        for dv in ws.data_validations.dataValidation:
+            if dv.formula1 and dv.formula1.startswith('"'):
+                dv.formula1 = '"' + ",".join(EN.get(x, x) for x in dv.formula1.strip('"').split(",")) + '"'
+        ws.oddFooter.left.text = _en_text(ws.oddFooter.left.text or "")
+        ws.title = EN_SHEETS.get(old, ws.title)
+        for key in [k for k in CACHE if k[0] == old]:
+            v = CACHE.pop(key)
+            CACHE[(ws.title, key[1])] = _en_text(v) if isinstance(v, str) else v
+
+
+def to_french_values(content):
+    """English content (lang: en) is mapped back to the builders' French vocabulary; localize() reverses it."""
+    fields = ("probabilite", "impact", "statut", "categorie", "type", "perimetre", "version", "priorite", "valide")
+    for key in ("risks", "roadmap", "scope"):
+        for x in content.get(key, []):
+            for f in fields:
+                if isinstance(x.get(f), str) and x[f] in FR_OF:
+                    x[f] = FR_OF[x[f]]
+    return content
+
 
 def fill(c):
     return PatternFill("solid", start_color=c, end_color=c)
@@ -274,7 +447,7 @@ def build_risks(path):
             ("Criticité", 13), ("Détail et parade", 52), ("Porteur", 18), ("Statut", 16),
             ("Échéance", 14), ("Dernière revue", 16)]
     n = len(cols)
-    band(ws, n, "Registre des risques", "Risques de la mission, avec leur probabilité, leur impact, la parade et son porteur.", "à chaque revue des sujets")
+    band(ws, n, "Registre des risques", "Risques de la mission, avec leur probabilité, leur impact, la parade et son porteur.", "à chaque revue des sujets", examples="risks" not in C.get("donnees_reelles", []))
     for i, (_, w) in enumerate(cols, 1):
         ws.column_dimensions[L(i)].width = w
     header_row(ws, 6, [c for c, _ in cols])
@@ -360,6 +533,7 @@ def build_risks(path):
         ("Lecture par les outils", "En-têtes en ligne 6, données à partir de la ligne 7 (profiles/<mission>/risks.yml). Ne pas insérer de lignes au-dessus."),
     ], "à chaque revue des sujets")
     props(wb, "Registre des risques", "Risques de la mission")
+    localize(wb)
     wb.save(path)
     inject_cache(path)
 
@@ -373,7 +547,7 @@ def build_raci(path):
     ws.title = "RACI"
     labels = ["Activité"] + ROLES + ["Contrôle", "Commentaire"]
     n = len(labels)
-    band(ws, n, "Matrice RACI", "Qui fait quoi sur chaque activité de la mission.", "à chaque changement d'organisation")
+    band(ws, n, "Matrice RACI", "Qui fait quoi sur chaque activité de la mission.", "à chaque changement d'organisation", examples="raci" not in C.get("donnees_reelles", []))
     ws.column_dimensions["A"].width = 40
     for i in range(2, 2 + len(ROLES)):
         ws.column_dimensions[L(i)].width = 14
@@ -427,7 +601,7 @@ def build_raci(path):
     for k, role in enumerate(ROLES):
         name = role.split(" (")[0].replace("/", "-").replace("·", "-")[:28]
         rs = wb.create_sheet(name)
-        band(rs, 2, role, "Extrait de la matrice RACI pour ce rôle.", "avec la matrice", examples=True)
+        band(rs, 2, role, "Extrait de la matrice RACI pour ce rôle.", "avec la matrice", examples="raci" not in C.get("donnees_reelles", []))
         rs.column_dimensions["A"].width = 30
         rs.column_dimensions["B"].width = 70
         r = 7
@@ -459,6 +633,7 @@ def build_raci(path):
         ("Rôles", C["raci"].get("note_roles", "Les rôles côté <CLIENT> sont à confirmer en cadrage.")),
     ], "à chaque changement d'organisation")
     props(wb, "Matrice RACI", "Rôles et responsabilités")
+    localize(wb)
     wb.save(path)
     inject_cache(path)
 
@@ -589,6 +764,7 @@ def build_roadmap(path):
         ("Dates", "Les dates au-delà du cadrage sont des hypothèses de départ, à remplacer."),
     ], "chaque semaine")
     props(wb, "Roadmap", "Chantiers et jalons")
+    localize(wb)
     wb.save(path)
     inject_cache(path)
 
@@ -601,7 +777,7 @@ def build_scope(path):
     cols = [("ID", 8), ("Domaine", 18), ("Exigence", 38), ("Description", 48), ("Périmètre", 15),
             ("Version", 12), ("Priorité", 15), ("Source", 16), ("Validé <CLIENT>", 16), ("Commentaire", 30)]
     n = len(cols)
-    band(ws, n, "Périmètre", "Ce que la mission couvre, ce qu'elle exclut, et ce qui reste à arbitrer.", "à chaque arbitrage")
+    band(ws, n, "Périmètre", "Ce que la mission couvre, ce qu'elle exclut, et ce qui reste à arbitrer.", "à chaque arbitrage", examples="scope" not in C.get("donnees_reelles", []))
     for i, (_, w) in enumerate(cols, 1):
         ws.column_dimensions[L(i)].width = w
     header_row(ws, 6, [c for c, _ in cols])
@@ -667,6 +843,7 @@ def build_scope(path):
         ("Validation", "La colonne « Validé <CLIENT> » ne passe à Oui que sur accord écrit du sponsor ou du Product Owner."),
     ], "à chaque arbitrage")
     props(wb, "Périmètre", "Périmètre de la mission")
+    localize(wb)
     wb.save(path)
     inject_cache(path)
 
@@ -727,7 +904,7 @@ TARGETS = [  # (drive folder under 02 - Project Management, file prefix, builder
 
 def configure(mission):
     """Load style and content from the mission profile into the module globals."""
-    global MISSION_ID, MISSION, CLIENT, OWNER, HEADER_RIGHT, VERSION_DATE, T0, LOGO, C, HAIR, THIN, BLACK, CELL_BORDER
+    global LANG, MISSION_ID, MISSION, CLIENT, OWNER, HEADER_RIGHT, VERSION_DATE, T0, LOGO, C, HAIR, THIN, BLACK, CELL_BORDER
     p = prof.load(mission)["profile"] or {}
     base = prof.mission_dir(mission)
     MISSION_ID = mission
@@ -742,6 +919,9 @@ def configure(mission):
     extra = base / "office-templates.json"
     if extra.exists():
         C.update(json.loads(extra.read_text(encoding="utf-8")))
+    LANG = str(p.get("lang") or "fr").lower()[:2]
+    if LANG == "en":
+        to_french_values(C)
     HEADER_RIGHT = C.get("header_right", "Project Management")
     ident = p.get("identity") or {}
     pal = ident.get("palette")

@@ -37,6 +37,13 @@ affiche les vraies valeurs et les barres, pas des 0.
   `scope`, `header_right`. Une clé absente reprend les exemples
   génériques. Dates en `AAAA-MM-JJ` ou relatives à t0 (`+3w`, `+10d`).
 
+## Langue des livrables
+
+`profile.yml > lang: en` produit les classeurs en anglais : cellules, formules, couleurs conditionnelles,
+listes déroulantes, noms d'onglets et pied de page sont traduits juste avant l'enregistrement. Le contenu
+de `office-templates.json` peut alors être écrit en anglais (valeurs `High`, `Open`, `Milestone`...).
+Le Gantt du générateur `planning` suit `"lang": "en"` dans `planning.json` (en-têtes de colonnes).
+
 ## Usage
 
 ```
