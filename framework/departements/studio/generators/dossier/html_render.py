@@ -907,6 +907,16 @@ def _copy_logos(deck, mission_dir: Path, out_dir: Path) -> dict:
     return out
 
 
+def font_css(fonts):
+    """Deck-level typography (deck["fonts"]): the family replaces the charter's Helvetica Neue."""
+    if not fonts or not fonts.get("light"):
+        return ""
+    fam = fonts["light"]
+    link = (f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={fam.replace(" ", "+")}:wght@300;400;500;600;700&display=swap">\n'
+            if fonts.get("google", True) else "")
+    return link + f'<style>:root {{ --sans: "{fam}", "Helvetica Neue", Arial, sans-serif; }} svg text {{ font-weight: 400; }}</style>\n'
+
+
 def build(deck: dict, mission_dir: Path, logos: dict) -> str:
     global LANG
     LANG = str(deck.get("lang", "fr"))[:2]
@@ -934,7 +944,7 @@ def build(deck: dict, mission_dir: Path, logos: dict) -> str:
     title = f"{deck.get('project', '')} · {_t('Dossier projet')}"
     return ("<!doctype html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}</style>\n</head>\n<body>\n"
+            f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}</style>\n{font_css(deck.get('fonts'))}</head>\n<body>\n"
             + "\n\n".join(slides) + "\n</body>\n</html>\n")
 
 

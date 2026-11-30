@@ -43,6 +43,19 @@ HEAT = {0: None, .5: C["e1"], 1: C["sable"]}
 
 # Light sans-serif, never serif. Windows falls back to Segoe UI Light if Helvetica Neue is missing.
 F_LIGHT, F_THIN, F_REG = "Helvetica Neue Light", "Helvetica Neue Thin", "Helvetica Neue"
+BOLD_FLAG = False  # True when the deck's font family has no separate bold face name (e.g. Montserrat)
+
+
+def set_fonts(fonts):
+    """Deck-level typography, e.g. {"light": "Montserrat", "regular": "Montserrat", "bold_flag": true}.
+    Without it the charter fonts (Helvetica Neue Light / Thin / regular) stay."""
+    global F_LIGHT, F_THIN, F_REG, BOLD_FLAG
+    if not fonts:
+        return
+    F_LIGHT = fonts.get("light", F_LIGHT)
+    F_THIN = fonts.get("thin", fonts.get("light", F_THIN))
+    F_REG = fonts.get("regular", F_REG)
+    BOLD_FLAG = bool(fonts.get("bold_flag", False))
 
 # Labels (eyebrows, headers, legends, section titles) are written in sentence case with light tracking.
 # Set CAPS = True to go back to spaced small capitals (validated choice 26/11/2026: sentence case).
@@ -186,8 +199,9 @@ class Deck:
             if not ph.has_text_frame or not ph.text_frame.text.strip():
                 ph._element.getparent().remove(ph._element)
 
-    def set_theme_fonts(self, major=F_LIGHT, minor=F_LIGHT):
+    def set_theme_fonts(self, major=None, minor=None):
         """Theme fonts = charter fonts, so text added by hand in PowerPoint matches the deck."""
+        major, minor = major or F_LIGHT, minor or F_LIGHT
         from pptx.opc.constants import RELATIONSHIP_TYPE as RT
         theme = self.prs.slide_master.part.part_related_by(RT.THEME)
         xml = theme.blob.decode("utf-8")
@@ -201,9 +215,10 @@ class Deck:
         self.prs.save(str(out))
 
     # ── primitives (all coordinates in cq) ──
-    def text(self, s, x, y, w, h, content, size=1.0, color="encre", font=F_LIGHT, align="l", spacing=0.0,
-             caps=False, anchor="t", line=1.15, link=None, bold_font=F_REG, para_space=0.0, name=None, tf=None):
+    def text(self, s, x, y, w, h, content, size=1.0, color="encre", font=None, align="l", spacing=0.0,
+             caps=False, anchor="t", line=1.15, link=None, bold_font=None, para_space=0.0, name=None, tf=None):
         """content: str (with **bold**), or list of paragraphs, each a str or a list of (text, opts) runs."""
+        font, bold_font = font or F_LIGHT, bold_font or F_REG
         if tf is None:
             tb = s.shapes.add_textbox(cq(x), cq(y), cq(w), cq(h))
             tf = tb.text_frame
@@ -235,7 +250,8 @@ class Deck:
                 rsize, sp, rcaps = label_style(o.get("size", size), o.get("spacing", spacing), o.get("caps", caps))
                 rPr = r._r.get_or_add_rPr()
                 rPr.set("cap", "all" if rcaps else "none")  # override layout styles (e.g. section header caps)
-                rPr.set("b", "0")  # weight comes from the font face, never from the layout's bold
+                # weight comes from the font face, never from the layout's bold (unless the family needs the flag)
+                rPr.set("b", "1" if BOLD_FLAG and (o.get("bold") or o.get("font") == F_REG) else "0")
                 f = r.font
                 f.name = bold_font if o.get("bold") else o.get("font", font)
                 f.size = Pt(pt_of(rsize))
@@ -358,6 +374,8 @@ class Deck:
                         r._r.get_or_add_rPr().set("cap", "all")
                     f = r.font
                     f.name = F_REG if o.get("bold") else o.get("font", F_LIGHT)
+                    if BOLD_FLAG and (o.get("bold") or o.get("font") == F_REG):
+                        f.bold = True
                     f.size = Pt(pt_of(rsize))
                     f.color.rgb = rgb(o.get("color", "encre"))
                     if rsp:

@@ -644,6 +644,7 @@ def render(deck, mdir, out, only=None):
     global LANG
     LANG = str(deck.get("lang", "fr"))[:2]
     mdir = Path(mdir)
+    S.set_fonts(deck.get("fonts"))
     D = S.Deck(mdir, deck.get("logos"))
     ids = slide_ids(deck)
     by_id, warnings = {}, []
