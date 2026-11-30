@@ -103,7 +103,7 @@ def render_html(deck, D):
         model = json.loads((D.mdir / archi["model"]).read_text(encoding="utf-8"))
         lg = (deck.get("logos") or {}).get("light")
         page = K.page(model, K.data_uri(D.mdir / lg) if lg else None, project=deck.get("project", ""),
-                      src_label=archi["model"], src_href="#", foot_right="Dossier projet")
+                      src_label=archi["model"], src_href="#", foot_right="Project file" if str(deck.get("lang", "fr")).startswith("en") else "Dossier projet")
         (D.dir / (archi.get("link") or "architecture.html")).write_text(page, encoding="utf-8")
     return out
 

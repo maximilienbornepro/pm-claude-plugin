@@ -37,6 +37,17 @@ GANTT = dict(gx_off=13.0, gw_off=14.0, lane_h=3.7)
 CHART_INNER = dict(x=.06, y=.08, w=.92, h=.78)  # plot area inside the chart frame (fractions)
 
 
+
+# Chrome labels follow the deck's language (deck["lang"]: "fr" by default, "en" for English deliverables).
+LANG = "fr"
+_EN = {"Probabilité": "Likelihood", "Probabilité ↑": "Likelihood ↑", "Impact": "Impact", "Source": "Source",
+       "Sommaire": "Contents", "Dossier projet": "Project file", "Dossier projet · Sommaire": "Project file · Contents"}
+
+
+def _t(fr):
+    return _EN.get(fr, fr) if LANG == "en" else fr
+
+
 def slide_ids(deck):
     """Stable id per slide: its `id`, else cover / section-<k>."""
     out, k = [], 0
@@ -87,7 +98,7 @@ def chrome(D, s, sl, deck, n, dark):
     if sl.get("src"):
         first = sl["src"].split(" · ")[0].strip()
         link = first if Path(first).suffix in EXT else None
-        D.text(s, 22, FOOT_Y, 56, 1.2, [[(f"Source · {sl['src']} ↗", {"link": link})]], size=.85, color="encre", align="c",
+        D.text(s, 22, FOOT_Y, 56, 1.2, [[(f"{_t('Source')} · {sl['src']} ↗", {"link": link})]], size=.85, color="encre", align="c",
                spacing=1.2, name="dx:src")
 
 
@@ -451,8 +462,8 @@ def k_matrix(D, s, sl, y):
                 p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER
                 rr = p.add_run(); rr.text = cid; rr.font.size = Pt(S.pt_of(.72)); rr.font.name = S.F_REG; rr.font.color.rgb = S.rgb("encre")
     gh = 4 * ch + 3 * gap
-    D.text(s, mx, my + gh + .5, 4 * cw + 3 * gap, 1.2, "Impact", size=.78, color="gris", caps=True, spacing=2.4, align="c")
-    D.text(s, mx, my - 1.6, 20, 1.2, "Probabilité ↑", size=.72, color="gris", caps=True, spacing=1.8)
+    D.text(s, mx, my + gh + .5, 4 * cw + 3 * gap, 1.2, _t("Impact"), size=.78, color="gris", caps=True, spacing=2.4, align="c")
+    D.text(s, mx, my - 1.6, 20, 1.2, _t("Probabilité ↑"), size=.72, color="gris", caps=True, spacing=1.8)
     lx, lw = X0 + 44, XW - 44
     yy = y
     for i, it in enumerate(sl["top"]):
@@ -592,8 +603,8 @@ def _jump(run, src_slide, dst_slide):
 def agenda_slide(D, deck, by_id, project):
     """« Sommaire » right after the cover: sections (level 0) and their slides (level 1), each a link."""
     s = D.new(layout=1)
-    D.text(s, X0, 4.4, 80, 1.2, "Dossier projet · Sommaire", size=.95, color="gris", caps=True, spacing=4.5, name="dx:eyebrow")
-    D.placeholder(s, 0, X0, 5.9, 80, 3.0, "Sommaire", size=2.4, color="encre", name="dx:slide:sommaire")
+    D.text(s, X0, 4.4, 80, 1.2, _t("Dossier projet · Sommaire"), size=.95, color="gris", caps=True, spacing=4.5, name="dx:eyebrow")
+    D.placeholder(s, 0, X0, 5.9, 80, 3.0, _t("Sommaire"), size=2.4, color="encre", name="dx:slide:sommaire")
     groups = agenda(deck)
     half = (sum(len(g[2]) + 1 for g in groups) + 1) // 2
     cols, cur, n = [[], []], 0, 0
@@ -619,11 +630,13 @@ def agenda_slide(D, deck, by_id, project):
         for para, sid in zip(frame.paragraphs, targets):
             if sid and sid in by_id and para.runs:
                 _jump(para.runs[0], s, by_id[sid])
-    chrome(D, s, {"section": "Sommaire", "kind": "agenda"}, deck, 2, False)
+    chrome(D, s, {"section": _t("Sommaire"), "kind": "agenda"}, deck, 2, False)
     return s
 
 
 def render(deck, mdir, out, only=None):
+    global LANG
+    LANG = str(deck.get("lang", "fr"))[:2]
     mdir = Path(mdir)
     D = S.Deck(mdir, deck.get("logos"))
     ids = slide_ids(deck)

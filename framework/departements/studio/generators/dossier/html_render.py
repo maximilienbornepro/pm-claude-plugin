@@ -236,6 +236,17 @@ EXTRA_CSS = r"""
 FILE_EXT = re.compile(r"\.[A-Za-z0-9]{1,6}$")
 
 
+
+# Chrome labels follow the deck's language (deck["lang"]: "fr" by default, "en" for English deliverables).
+LANG = "fr"
+_EN = {"Probabilité": "Likelihood", "Probabilité ↑": "Likelihood ↑", "Impact": "Impact", "Source": "Source",
+       "Sommaire": "Contents", "Dossier projet": "Project file", "Dossier projet · Sommaire": "Project file · Contents"}
+
+
+def _t(fr):
+    return _EN.get(fr, fr) if LANG == "en" else fr
+
+
 def _load(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
@@ -745,12 +756,12 @@ def k_meteo(sl, ctx):
 
 
 def k_matrix(sl, ctx):
-    cells = ['<div class="ax ay" style="grid-row:1/5">Probabilité</div>']
+    cells = [f'<div class="ax ay" style="grid-row:1/5">{_t("Probabilité")}</div>']
     for r in range(4):
         for c in range(4):
             chips = "".join(f'<span class="chip">{esc(i)}</span>' for i in sl.get("chips", {}).get(f"{r},{c}", []))
             cells.append(f'<div class="cell {esc(sl["grid"][r][c])}">{chips}</div>')
-    cells.append('<div></div><div class="ax" style="grid-column:2/6">Impact</div>')
+    cells.append(f'<div></div><div class="ax" style="grid-column:2/6">{_t("Impact")}</div>')
     items = []
     for it in sl.get("top", []):
         items.append(f'<li><span class="id">{esc(it["id"])}</span><span class="lb">{rich(it["t"])}<small>{rich(it.get("lev", ""))}</small>'
@@ -832,7 +843,7 @@ def chrome(sl, deck, page, dark, logos):
     src = ""
     if sl.get("src"):
         src = (f'<a class="src" href="{esc(src_href(sl["src"]))}" title="Ouvrir la source">'
-               f'Source · {esc(sl["src"])} ↗</a>')
+               f'{_t("Source")} · {esc(sl["src"])} ↗</a>')
     o.append(f'<div class="foot"><span>{esc(project)} · {esc(sl.get("section", ""))}</span>{src}<span>{page:02d}</span></div>')
     return "".join(o)
 
@@ -869,7 +880,7 @@ def agenda_html(deck, page, logos):
         h = f'<a href="#{esc(anchor)}">{nn}{esc(title)}</a>' if anchor else f"{nn}{esc(title)}"
         lis = "".join(f'<li><a href="#{esc(i)}">{esc(t)}</a></li>' for i, t in items)
         blocks.append(f"<div><h3>{h}</h3><ul>{lis}</ul></div>")
-    sl = {"kind": "agenda", "section": "Sommaire", "eyebrow": "Dossier projet · Sommaire", "title": "Sommaire"}
+    sl = {"kind": "agenda", "section": _t("Sommaire"), "eyebrow": _t("Dossier projet · Sommaire"), "title": _t("Sommaire")}
     body = f'<nav class="agenda" style="grid-template-columns: repeat({ncol}, 1fr);">{"".join(blocks)}</nav>'
     return content_html(sl, deck, page, logos, "sommaire", body)
 
@@ -890,6 +901,8 @@ def _copy_logos(deck, mission_dir: Path, out_dir: Path) -> dict:
 
 
 def build(deck: dict, mission_dir: Path, logos: dict) -> str:
+    global LANG
+    LANG = str(deck.get("lang", "fr"))[:2]
     slides, page = [], 0
     ids = slide_ids(deck)
     has_cover = any(sl["kind"] == "cover" for sl in deck["slides"])
@@ -911,7 +924,7 @@ def build(deck: dict, mission_dir: Path, logos: dict) -> str:
                 raise ValueError(f"slide {n} ({sid}) : kind inconnu « {k} »")
             ctx = {"mission_dir": Path(mission_dir), "uid": f"d{n}"}
             slides.append(content_html(sl, deck, page, logos, sid, fn(sl, ctx), fit=k in FIT))
-    title = f"{deck.get('project', '')} · Dossier projet"
+    title = f"{deck.get('project', '')} · {_t('Dossier projet')}"
     return ("<!doctype html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
             f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}</style>\n</head>\n<body>\n"
