@@ -1,7 +1,7 @@
 # SAMPLE Planning - exemple REMPLI pour un GANTT Notion (la REFERENCE du planning).
 # Le planning de reference est une PAGE NOTION avec une vue timeline (Gantt) : une ligne = un workstream
-# avec debut/fin et un avancement. Ce n'est PAS un Excel, et le dossier Drive "04 - Planning" n'est pas
-# forcement utilise. Le generateur notion-planning construit/tient a jour cette page (connecteur Notion).
+# avec debut/fin et un avancement. Ce n'est PAS un Excel, et il n'a pas de dossier Drive (page Notion
+# seulement). Le generateur notion-planning construit/tient a jour cette page (connecteur Notion).
 #
 # Note parseur : une map flow par ligne, pas de virgule dans les chaines (separer avec ; ou /).
 

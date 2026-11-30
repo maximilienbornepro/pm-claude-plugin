@@ -27,18 +27,19 @@ project_management:
   - { drive: "01 - Cadrage",            notion: "Cadrage" }
   - { drive: "02 - Gouvernance",        notion: "Gouvernance",        office: ["RACI_<MISSION>.xlsx"] }
   - { drive: "03 - Roadmap",            notion: "Roadmap",            office: ["Roadmap_<MISSION>.xlsx"] }
-  # Planning : la REFERENCE est la page Notion avec le GANTT (notion_db "planning"), PAS un Excel.
-  # Le dossier Drive "04 - Planning" n'est pas forcement utilise -> aucun fichier office attendu.
-  - { drive: "04 - Planning",           notion: "Planning",           notion_db: "planning" }
+  # (04 libre : le Planning vit dans Notion, voir notion_only. Les numeros des autres dossiers ne bougent pas.)
   - { drive: "05 - Perimetre",          notion: "Scope",              office: ["Scope_<MISSION>.xlsx"] }
   - { drive: "06 - Risques",            notion: "Risques",            office: ["Risks_<MISSION>.xlsx"] }
   - { drive: "07 - Architecture (DAT)", notion: "Architecture (DAT)" }
   - { drive: "08 - GATE",               notion: "GATE",               office: ["GATE1_<MISSION>.pptx"] }
 
 # Pages Notion SANS dossier Drive. Le scaffold les cree sous Project Management (jamais a la racine).
+# Regle : un contenu reste dans Notion quand c'est l'outil de travail de l'equipe ; il devient un fichier
+# (dossier Drive + office) quand le client doit le lire, le valider ou le signer, ou qu'un outil le lit.
 notion_only:
-  - { notion: "Hebdo",                  notion_db: "sujets" }   # porte la DB "Suivi des sujets"
-  - { notion: "Contacts" }                                   # annuaire tenu dans Notion seulement (pas de dossier ni d'Excel)
+  - { notion: "Planning",               notion_db: "planning" }   # GANTT Notion = la reference (pas d'Excel, pas de dossier)
+  - { notion: "Hebdo",                  notion_db: "sujets" }     # porte la DB "Suivi des sujets"
+  - { notion: "Contacts",               notion_db: "contacts" }   # annuaire, Notion seulement (pas de dossier ni d'Excel)
 
 # Bases Notion portees par une page (notion_db). Le scaffold cree la page + la DB (bonnes proprietes +
 # la bonne vue) et y insere les EXEMPLES du sample. `rows_from` = la liste du sample a transformer en lignes.
@@ -61,3 +62,9 @@ databases:
       - { name: "Tous les sujets", type: table, sort: "Priorite" }
       - { name: "Par statut", type: board, group_by: "Statut" }     # kanban
       - { name: "Mes sujets (TPM)", type: table, filter: "Suivi projet = TPM" }
+  contacts:
+    title: "Contacts"
+    properties: ["Nom:title", "Role:text", "Organisation:select", "Email:email", "Telephone:phone", "Instances:multi_select", "Notes:text"]
+    views:
+      - { name: "Tous", type: table, sort: "Organisation" }
+      - { name: "Par organisation", type: board, group_by: "Organisation" }

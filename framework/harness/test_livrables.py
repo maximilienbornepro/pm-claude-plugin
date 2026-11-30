@@ -174,6 +174,7 @@ CASES = [
     ("deck-gate-json", ["deck-gate", M, "--json"], json_out("slides")),
     ("poc", ["poc", M], None),
     ("office", ["office", "--mission", M, "risks", "--out", "{out}/risks-copie.xlsx"], None),
+    ("office-templates", ["office-templates", M, "--out", "{out}/office-templates"], contains("dry-run")),
     # Direction de projet
     ("setup", ["setup", M], None),
     ("init", ["init", "nouvelle-mission"], contains("dry-run")),

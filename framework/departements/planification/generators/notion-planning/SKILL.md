@@ -1,6 +1,6 @@
 ---
 name: notion-planning
-description: Construit et tient a jour le planning de reference de la mission - une PAGE NOTION avec un GANTT (vue timeline), pas un Excel. Un seul sens (source -> Notion), ecriture GARDEE "demander-avant". Le dossier Drive "04 - Planning" n'est pas forcement utilise. Aucune notification.
+description: Construit et tient a jour le planning de reference de la mission - une PAGE NOTION avec un GANTT (vue timeline), pas un Excel. Un seul sens (source -> Notion), ecriture GARDEE "demander-avant". Pas de dossier Drive : le planning vit dans Notion seulement. Aucune notification.
 meta:
   produces: planning-notion
   consumes: [roadmap]
@@ -13,7 +13,7 @@ meta:
 
 Le **planning de reference** de la mission est une **page Notion avec un GANTT** (vue timeline) : une ligne
 = un **workstream** avec `debut`/`fin`, un `statut` et un `avancement` ; des **jalons** en marqueurs.
-**Ce n'est PAS un Excel**, et le dossier Drive `04 - Planning` n'est pas forcement utilise.
+**Ce n'est PAS un Excel**, et il n'a pas de dossier Drive : la page Notion fait foi.
 
 Forme des donnees : `planning.sample.yml` (sample livre) = `workstreams[{workstream, pole, debut, fin,
 statut, avancement}]` + `jalons[{jalon, date}]`. On construit/tient a jour la page Notion a partir de ca.
