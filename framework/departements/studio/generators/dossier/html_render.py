@@ -13,6 +13,7 @@ Usage :
 """
 from __future__ import annotations
 
+import base64
 import importlib.util
 import json
 import re
@@ -907,14 +908,36 @@ def _copy_logos(deck, mission_dir: Path, out_dir: Path) -> dict:
     return out
 
 
-def font_css(fonts):
-    """Deck-level typography (deck["fonts"]): the family replaces the charter's Helvetica Neue."""
+def font_css(fonts, mission_dir: Path | None = None):
+    """Deck-level typography (deck["fonts"]): the family replaces the charter's Helvetica Neue.
+
+    fonts["files"] lists font files (paths relative to the mission folder) that are
+    embedded as base64 @font-face, so the HTML renders the font offline and in previews
+    that block external requests. Without files, the family is loaded from Google Fonts.
+    """
     if not fonts or not fonts.get("light"):
         return ""
     fam = fonts["light"]
-    link = (f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={fam.replace(" ", "+")}:wght@300;400;500;600;700&display=swap">\n'
-            if fonts.get("google", True) else "")
-    return link + f'<style>:root {{ --sans: "{fam}", "Helvetica Neue", Arial, sans-serif; }} svg text {{ font-weight: 400; }}</style>\n'
+    faces = []
+    for f in fonts.get("files") or []:
+        src = Path(f["path"])
+        if not src.is_absolute() and mission_dir:
+            src = mission_dir / src
+        if not src.exists():
+            print(f"  (font file not found: {src})", file=sys.stderr)
+            continue
+        fmt = {".woff2": "woff2", ".woff": "woff", ".otf": "opentype"}.get(src.suffix.lower(), "truetype")
+        mime = {"woff2": "font/woff2", "woff": "font/woff", "opentype": "font/otf"}.get(fmt, "font/ttf")
+        data = base64.b64encode(src.read_bytes()).decode()
+        faces.append(f'@font-face {{ font-family: "{fam}"; font-weight: {f.get("weight", 400)}; '
+                     f'font-style: {f.get("style", "normal")}; font-display: swap; '
+                     f'src: url(data:{mime};base64,{data}) format("{fmt}"); }}')
+    link = ""
+    if not faces and fonts.get("google", True):
+        link = (f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family='
+                f'{fam.replace(" ", "+")}:wght@300;400;500;600;700&display=swap">\n')
+    return (link + "<style>" + "\n".join(faces)
+            + f':root {{ --sans: "{fam}", "Helvetica Neue", Arial, sans-serif; }} svg text {{ font-weight: 400; }}</style>\n')
 
 
 def build(deck: dict, mission_dir: Path, logos: dict) -> str:
@@ -944,7 +967,7 @@ def build(deck: dict, mission_dir: Path, logos: dict) -> str:
     title = f"{deck.get('project', '')} · {_t('Dossier projet')}"
     return ("<!doctype html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}</style>\n{font_css(deck.get('fonts'))}</head>\n<body>\n"
+            f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}</style>\n{font_css(deck.get('fonts'), mission_dir)}</head>\n<body>\n"
             + "\n\n".join(slides) + "\n</body>\n</html>\n")
 
 
