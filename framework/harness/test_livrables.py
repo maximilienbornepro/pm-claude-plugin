@@ -42,6 +42,21 @@ def is_html(path):
     return "<html" in t.lower() and "</html>" in t.lower()
 
 
+def relative_days(folder):
+    """Visible 'J+38' / 'J7' day labels in the dossier (the charter wants dates). Images are ignored."""
+    import re
+    pat = re.compile(r"(?<![\w/+=])J\+?\d+\b")
+    html = re.sub(r"data:[^\"')\s]+", "", (Path(folder) / "index.html").read_text(encoding="utf-8"))
+    html = re.sub(r"<(script|style)\b.*?</\1>", "", html, flags=re.S)
+    found = pat.findall(re.sub(r"<[^>]+>", " ", html))
+    with zipfile.ZipFile(Path(folder) / "dossier.pptx") as z:
+        for n in z.namelist():
+            if n.startswith("ppt/slides/slide") and n.endswith(".xml"):
+                text = " ".join(re.findall(r"<a:t>([^<]*)</a:t>", z.read(n).decode("utf-8")))
+                found += pat.findall(text)
+    return found
+
+
 def make_risks_xlsx(path):
     """Minimal register (header row 6, data from row 7) - zip + XML, same as real workbooks."""
     rows = {6: ["Risque", "Probabilité", "Impact", "Détail"],
@@ -229,6 +244,8 @@ def main():
                         assert p.is_file(), f"{f} absent après --build"
                     assert pptx_slides(prof / M / "dossier" / "dossier.pptx") >= 20, "dossier : moins de 20 slides"
                     assert is_html(prof / M / "dossier" / "index.html"), "dossier : HTML incomplet"
+                    rel = relative_days(prof / M / "dossier")
+                    assert not rel, f"dossier : repères J+n au lieu de dates (charte) : {rel[:3]}"
                 print(f"  PASS {name}")
                 ok += 1
             except subprocess.TimeoutExpired:

@@ -212,6 +212,10 @@ def sync_chart(gf, c, shapes, report):
         lab = shapes.get(f"dx:vlabel:{i}")
         if lab is not None:
             v["label"] = frame_text(lab, bold_markup=False) or v["label"]
+    for i, t in enumerate(c.get("xticks", [])):
+        sh = shapes.get(f"dx:xtick:{i}")
+        if sh is not None:
+            t[1] = frame_text(sh, bold_markup=False) or t[1]
     for name, k_ in (("dx:today_label", None), ("dx:elapsed_label", "elapsed_label"), ("dx:remain_label", "remain_label"), ("dx:end_label", "end_label")):
         sh = shapes.get(name)
         if sh is not None and k_:

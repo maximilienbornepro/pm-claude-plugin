@@ -28,7 +28,7 @@ ne règle que ce que la slide ajoute : titre, sur-titre, légende, libellés.
   « La case en aplat désigne… », « La dernière colonne indique… ».
 
 ## Libellés et unités
-- En **jours** (1 point = 1 jour) ; le temps en **J+n** avec la date (« J+38 · 26/11 »).
+- En **jours** (1 point = 1 jour) ; le temps en **dates** (« 26/11 »), jamais en J+n.
 - Statuts et niveaux avec les mots du registre ou du suivi des sujets, accordés (« Élevé », « Critique »,
   « À risque », « Bloqué »).
 - **Casse normale partout** (décision du 26/11/2026) : sur-titres, en-têtes de tableau, légendes, titres de

@@ -71,7 +71,7 @@ Le titre d'une slide est un **libellé court** qui dit **de quoi** parle la slid
 | Planning | « Le front et la recette se chevauchent sur les deux dernières semaines » |
 | État des lieux | « Le projet tient la date, sous réserve de l'API partenaire » |
 | Tableau des états | « 142 tickets : 58 fermés, 9 bloqués dont 6 côté front » |
-| Burn-down du plan | « À J+38, il reste 227 jours : la tendance finit à J+61 » |
+| Burn-down du plan | « Au 26/11, il reste 227 jours : la tendance finit le 19/12 » |
 
 - 1 à 4 mots, sans verbe, sans chiffre, sans conclusion.
 - Le sur-titre (casse normale, gris) situe la slide : `Section · précision` (« Sprint 3 · du 17 au
@@ -105,8 +105,8 @@ Exemple, tableau des états :
 - On parle **en jours**, jamais en points. Convention actuelle : **1 point = 1 jour** (à réévaluer plus
   tard ; la conversion se fait à la lecture des données, pas dans le texte).
 - Charge, reste, capacité, vélocité, burn-down : en jours (« 31 j restants », « capacité 50 j »).
-- Le temps se repère en **J+n** depuis le démarrage, avec la date à côté (« J+38 · 26/11 »). Les courbes
-  ont un axe gradué en jours, la zone des jours écoulés grisée et un repère « aujourd'hui ».
+- Le temps se repère par des **dates** (« 26/11 », « 19 déc. »), jamais en J+n depuis le démarrage. Les courbes
+  ont un axe gradué en dates, la zone des jours écoulés grisée et un repère « aujourd'hui ».
 
 ## 4. Style
 

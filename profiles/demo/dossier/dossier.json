@@ -29,9 +29,9 @@
      "c": "noir"
     },
     {
-     "k": "Jours",
-     "v": "J+38",
-     "s": "27 jours avant l'ouverture",
+     "k": "Ouverture",
+     "v": "23/12",
+     "s": "dans 27 jours",
      "c": "sable"
     },
     {
@@ -179,7 +179,7 @@
        "star": false
       },
       "Responsable qualité",
-      "02/12 · J+44",
+      "02/12",
       {
        "bar": 70
       },
@@ -201,7 +201,7 @@
        "star": true
       },
       "Engineering manager",
-      "12/12 · J+54",
+      "12/12",
       {
        "bar": 62
       },
@@ -223,7 +223,7 @@
        "star": true
       },
       "Lead SRE",
-      "08/12 · J+50",
+      "08/12",
       {
        "bar": 50
       },
@@ -245,7 +245,7 @@
        "star": false
       },
       "Responsable recette",
-      "05/12 · J+47",
+      "05/12",
       {
        "bar": 90
       },
@@ -267,7 +267,7 @@
        "star": false
       },
       "Responsable recette",
-      "19/12 · J+61",
+      "19/12",
       {
        "bar": 33
       },
@@ -289,7 +289,7 @@
        "star": false
       },
       "Lead SRE",
-      "12/12 · J+54",
+      "12/12",
       {
        "bar": 1
       },
@@ -311,7 +311,7 @@
        "star": true
       },
       "Lead back",
-      "05/12 · J+47",
+      "05/12",
       {
        "bar": 65
       },
@@ -333,7 +333,7 @@
        "star": false
       },
       "Lead back",
-      "08/12 · J+50",
+      "08/12",
       {
        "bar": 50
       },
@@ -355,7 +355,7 @@
        "star": false
       },
       "Product owner",
-      "23/12 · J+65",
+      "23/12",
       {
        "bar": 20
       },
@@ -377,7 +377,7 @@
        "star": false
       },
       "Product owner",
-      "19/12 · J+61",
+      "19/12",
       {
        "bar": 50
       },
@@ -399,7 +399,7 @@
        "star": false
       },
       "Responsable cyber",
-      "19/12 · J+61",
+      "19/12",
       {
        "bar": 1
       },
@@ -421,7 +421,7 @@
        "star": true
       },
       "Chef de projet",
-      "28/11 · J+40",
+      "28/11",
       {
        "bar": 50
       },
@@ -439,7 +439,7 @@
   {
    "kind": "section",
    "title": "Avancement\n& sprints",
-   "sub": "Version 1 · Sprint 3 sur 4 · J+38",
+   "sub": "Version 1 · Sprint 3 sur 4",
    "num": "01",
    "kicker": "Atlas · Comité de pilotage",
    "section": "Avancement",
@@ -455,14 +455,14 @@
    "src": "Jira · page Avancement et sprints (plan.html)",
    "kpi": "46",
    "unit": "%",
-   "lead": "Fin projetée le 19 décembre (J+61), quatre jours avant l'ouverture.",
+   "lead": "Fin projetée le 19 décembre, quatre jours avant l'ouverture.",
    "expected": 53,
    "bars": [
     {
      "l": "Temps",
      "p": 53,
      "c": "ardoise",
-     "v": "J+38 / 72",
+     "v": "38 j sur 72",
      "time": true
     },
     {
@@ -507,61 +507,47 @@
     "xticks": [
      [
       0,
-      "J0"
+      "19/10"
      ],
      [
       7,
-      "J7"
+      "26/10"
      ],
      [
       14,
-      "J14"
+      "02/11"
      ],
      [
       21,
-      "J21"
-     ],
-     [
-      28,
-      "J28"
-     ],
-     [
-      35,
-      "J35"
-     ],
-     [
-      42,
-      "J42"
-     ],
-     [
-      49,
-      "J49"
-     ],
-     [
-      56,
-      "J56"
-     ],
-     [
-      63,
-      "J63"
-     ],
-     [
-      70,
-      "J70"
-     ]
-    ],
-    "xdates": [
-     [
-      0,
-      "19/10"
+      "09/11"
      ],
      [
       28,
       "16/11"
      ],
      [
+      35,
+      "23/11"
+     ],
+     [
+      42,
+      "30/11"
+     ],
+     [
+      49,
+      "07/12"
+     ],
+     [
       56,
       "14/12"
+     ],
+     [
+      63,
+      "21/12"
+     ],
+     [
+      70,
+      "28/12"
      ]
     ],
     "yticks": [
@@ -625,22 +611,22 @@
     "today": {
      "x": 38,
      "y": 227,
-     "label": "Aujourd'hui · J+38 · 227 j restants"
+     "label": "Aujourd'hui 26/11 · 227 j restants"
     },
     "vlines": [
      {
       "x": 54,
-      "label": "Gel J+54",
+      "label": "Gel 12/12",
       "c": "encre"
      },
      {
       "x": 61,
-      "label": "Fin projetée J+61",
+      "label": "Fin projetée 19/12",
       "c": "sauge"
      },
      {
       "x": 65,
-      "label": "Ouverture J+65",
+      "label": "Ouverture 23/12",
       "c": "or"
      }
     ]
@@ -925,48 +911,6 @@
     "xticks": [
      [
       1,
-      "J1"
-     ],
-     [
-      2,
-      "J2"
-     ],
-     [
-      3,
-      "J3"
-     ],
-     [
-      4,
-      "J4"
-     ],
-     [
-      5,
-      "J5"
-     ],
-     [
-      6,
-      "J6"
-     ],
-     [
-      7,
-      "J7"
-     ],
-     [
-      8,
-      "J8"
-     ],
-     [
-      9,
-      "J9"
-     ],
-     [
-      10,
-      "J10"
-     ]
-    ],
-    "xdates": [
-     [
-      1,
       "17/11"
      ],
      [
@@ -1037,9 +981,9 @@
     "today": {
      "x": 7,
      "y": 31,
-     "label": "J7 · 31 j restants"
+     "label": "25/11 · 31 j restants"
     },
-    "end_label": "≈ 15 j non terminés à J10",
+    "end_label": "≈ 15 j non terminés en fin de sprint",
     "vlines": []
    }
   },
@@ -1051,7 +995,7 @@
    "title": "Sprints",
    "cap": "Ce tableau retrace chaque sprint de la version 1 : sa période, l'objectif fixé à son lancement, la charge engagée et la charge livrée en jours, puis le taux de réalisation. La dernière colonne indique si l'objectif a été atteint, tel que constaté à la revue de sprint.",
    "src": "Jira · plan de sprints (plan.json)",
-   "note": "* À J7 du sprint. Vélocité moyenne S1-S2 : 45 jours ; capacité S4 : 50 jours.",
+   "note": "* Au 25/11. Vélocité moyenne S1-S2 : 45 jours ; capacité S4 : 50 jours.",
    "table": {
     "cols": [
      {
@@ -1199,7 +1143,7 @@
       "160",
       "61",
       "28",
-      "08/12 · J+50",
+      "08/12",
       "+4 j",
       "API paiement"
      ],
@@ -1208,7 +1152,7 @@
       "150",
       "104",
       "24",
-      "17/12 · J+59",
+      "17/12",
       {
        "t": "−5 j",
        "c": "bordeaux"
@@ -1220,7 +1164,7 @@
       "70",
       "36",
       "14",
-      "11/12 · J+53",
+      "11/12",
       "+1 j",
       "Bascule DNS"
      ],
@@ -1229,7 +1173,7 @@
       "40",
       "26",
       "12",
-      "19/12 · J+61",
+      "19/12",
       "—",
       "Dépend du front"
      ]
@@ -1239,7 +1183,7 @@
      "420",
      "227",
      "78",
-     "19/12 · J+61",
+     "19/12",
      "4 j avant ouverture",
      ""
     ]
@@ -1366,7 +1310,7 @@
     ],
     "today": {
      "d": 38,
-     "label": "Aujourd'hui J+38"
+     "label": "Aujourd'hui · 26/11"
     },
     "milestones": [
      {
@@ -1395,35 +1339,35 @@
     {
      "p": 0.31,
      "top": "Aujourd'hui",
-     "date": "26 nov. · J+38",
+     "date": "26 nov.",
      "shape": "dot",
      "c": "bordeaux"
     },
     {
      "p": 0.47,
      "top": "Jalon API",
-     "date": "5 déc. · J+47",
+     "date": "5 déc.",
      "shape": "diamond",
      "c": "or"
     },
     {
      "p": 0.63,
      "top": "Gel",
-     "date": "12 déc. · J+54",
+     "date": "12 déc.",
      "shape": "diamond",
      "c": "encre"
     },
     {
      "p": 0.79,
      "top": "Fin projetée",
-     "date": "19 déc. · J+61",
+     "date": "19 déc.",
      "shape": "diamond",
      "c": "sauge"
     },
     {
      "p": 0.955,
      "top": "Ouverture",
-     "date": "23 déc. · J+65",
+     "date": "23 déc.",
      "shape": "diamond",
      "c": "noir"
     }

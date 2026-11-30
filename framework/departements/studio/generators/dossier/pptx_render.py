@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(ROOT / "framework" / "lib"))
 import slides as S  # noqa: E402
 from pptx.chart.data import XyChartData  # noqa: E402
-from pptx.enum.chart import XL_CHART_TYPE  # noqa: E402
+from pptx.enum.chart import XL_CHART_TYPE, XL_TICK_LABEL_POSITION  # noqa: E402
 from pptx.enum.dml import MSO_LINE_DASH_STYLE  # noqa: E402
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT  # noqa: E402
 from pptx.oxml.ns import qn  # noqa: E402
@@ -309,7 +309,8 @@ def chart(D, s, c, x, y, w, h, big=True):
         ax.has_major_gridlines = False
         ax.format.line.color.rgb = S.rgb("filet")
         ax.tick_labels.font.size = Pt(S.pt_of(.72)); ax.tick_labels.font.color.rgb = S.rgb("gris")
-    xa.tick_labels.number_format = '"J"0'; xa.tick_labels.number_format_is_linked = False
+    # x labels are dates drawn below (xticks), never relative "J+n" day numbers
+    xa.tick_label_position = XL_TICK_LABEL_POSITION.NONE
     cs = ch._chartSpace
     pa = cs.find(qn("c:chart")).find(qn("c:plotArea"))
     lay = pa.find(qn("c:layout"))
@@ -328,6 +329,8 @@ def chart(D, s, c, x, y, w, h, big=True):
     for chd in list(sp):
         sp.remove(chd)
     etree.SubElement(sp, qn("a:noFill")); ln = etree.SubElement(sp, qn("a:ln")); etree.SubElement(ln, qn("a:noFill"))
+    for i, (d, lab) in enumerate(c.get("xticks", [])):
+        D.text(s, px(d) - 2.5, py(y0) + .5, 5, 1.1, lab, size=.72, color="gris", align="c", name=f"dx:xtick:{i}")
     for d, lab in c.get("xdates", []):
         D.text(s, px(d) - 2, py(y0) + 2.0, 4, 1.1, lab, size=.66, color="gris", align="c")
     for i, v in enumerate(c.get("vlines", [])):
