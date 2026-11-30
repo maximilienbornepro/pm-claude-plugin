@@ -34,18 +34,18 @@ project_management:
   - { drive: "06 - Risques",            notion: "Risques",            office: ["Risks_<MISSION>.xlsx"] }
   - { drive: "07 - Architecture (DAT)", notion: "Architecture (DAT)" }
   - { drive: "08 - GATE",               notion: "GATE",               office: ["GATE1_<MISSION>.pptx"] }
-  - { drive: "09 - Contacts",           notion: "Contacts",           office: ["Contacts_<MISSION>.xlsx"] }
 
 # Pages Notion SANS dossier Drive. Le scaffold les cree sous Project Management (jamais a la racine).
 notion_only:
   - { notion: "Hebdo",                  notion_db: "sujets" }   # porte la DB "Suivi des sujets"
+  - { notion: "Contacts" }                                   # annuaire tenu dans Notion seulement (pas de dossier ni d'Excel)
 
 # Bases Notion portees par une page (notion_db). Le scaffold cree la page + la DB (bonnes proprietes +
 # la bonne vue) et y insere les EXEMPLES du sample. `rows_from` = la liste du sample a transformer en lignes.
 databases:
   planning:
     title: "Planning de build"
-    sample: "framework/generators/notion-planning/planning.sample.yml"
+    sample: "framework/departements/planification/generators/notion-planning/planning.sample.yml"
     rows_from: workstreams
     properties: ["Workstream:title", "Pole:text", "Debut:date", "Fin:date", "Statut:select", "Avancement:number"]
     views:
@@ -54,7 +54,7 @@ databases:
       - { name: "Par pole", type: board, group_by: "Pole" }
   sujets:
     title: "Suivi des sujets"
-    sample: "framework/generators/notion-topics-audit/sujets.sample.yml"
+    sample: "framework/departements/suivi/generators/notion-topics-audit/sujets.sample.yml"
     rows_from: sujets
     properties: ["Sujet:title", "Statut:select", "Priorite:select", "Responsable:text", "Suivi projet:select", "Action attendue:text"]
     views:

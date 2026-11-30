@@ -17,7 +17,7 @@ notion:
 
 drive:
   web_site: "https://example.sharepoint.com/sites/Demo"
-  root:     "~/Documents/Demo"           # non synchronise, bidon
+  root:     "~/Documents/workspace/demo-projet/Drive"   # local, non synchronise
   sync:     false
 
 identity:
