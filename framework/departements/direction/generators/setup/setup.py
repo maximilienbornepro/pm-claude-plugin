@@ -109,7 +109,7 @@ def detect(mission):
             "d'ou le report planning tire gel/MEP/jalons",
             "a confirmer",
             ["framework/departements/planification/generators/notion-planning/planning.sample.yml (sample a copier/adapter)",
-             f"03 - Roadmap/Roadmap_{mission.upper()}.xlsx"],
+             f"03 - Roadmap/Roadmap_{mission.upper()}.xlsx", f"04 - Planning/Planning_{mission.upper()}.xlsx"],
             "notion-planning.yml > source", "value")
 
     # 5. carte de coherence des docs

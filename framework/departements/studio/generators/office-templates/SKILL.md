@@ -60,5 +60,6 @@ logo).
 ## Fichier ou page Notion ?
 
 Un contenu devient un **fichier** quand le client doit le lire, le valider ou le signer, ou qu'un outil
-le lit (RACI, Scope, Roadmap, Risques, GATE). Il reste une **page Notion** quand c'est l'outil de travail
-de l'équipe (Planning détaillé, Suivi des sujets, Contacts) : pas de dossier Drive ni d'Excel pour eux.
+le lit (RACI, Scope, Roadmap, Risques, GATE, et le Planning : Gantt Excel du générateur `planning`). Il
+reste une **page Notion** quand c'est l'outil de travail de l'équipe (Suivi des sujets, Contacts) : pas
+de dossier Drive ni d'Excel pour eux.
