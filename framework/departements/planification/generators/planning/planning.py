@@ -148,6 +148,18 @@ STATUS = {  # statut -> (fond, texte)   Prevu et En cours nettement distincts
     "À risque": ("FFEB9C", "9C5700"),
     "En discussion": ("FFC7CE", "9C0006"),
 }
+# Labels of the deliverables in English when planning.json says "lang": "en" (French by default).
+EN = {"Activité": "Activity", "Domaine": "Area", "Élément du planning": "Planning item", "Date": "Date", "Sujet": "Topic",
+      "Statut": "Status", "Situation": "Situation", "Levier en cours": "Next step", "Échéance": "Due",
+      "Échéances du planning": "Planning deadlines", "Les échéances du planning": "Planning deadlines",
+      "OK": "On track", "En cours": "In progress", "Prévu": "Planned", "À risque": "At risk", "En discussion": "Under discussion",
+      "Fait": "Done", "À faire": "To do", "Week-end": "Weekend", "Jour férié": "Public holiday", "Autre": "Other", "Légende": "Legend"}
+
+
+def tr(data, fr):
+    return EN.get(fr, fr) if str(data.get("lang", "fr")).lower().startswith("en") else fr
+
+
 KIND = {"blue": "1442E1", "orange": "F39200", "black": "000000", "red": "E30613", "green": "2E9D4F", "purple": "8E5FD0"}
 
 
@@ -380,7 +392,7 @@ def gantt_slide(data, t):
     YB = SH - 330000
     LANE = min(200000, (YB - Y0) / max(rows, 1))
     # en-tete : mois + semaines
-    s.box(300000, YW, 1250000, 150000, data.get("axis_label", "Activité"), sz=800, bold=True)
+    s.box(300000, YW, 1250000, 150000, data.get("axis_label", tr(data, "Activité")), sz=800, bold=True)
     m = start
     seen = set()
     for k in range(days):
@@ -476,12 +488,12 @@ def echeances_slides(data, t):
     slides = []
     for k in range(0, len(cols), 2):
         s = Slide(t)
-        sub = data.get("echeances_subtitle", "Échéances du planning")
+        sub = data.get("echeances_subtitle", tr(data, "Échéances du planning"))
         if len(cols) > 2:
             sub += f" ({k // 2 + 1}/{(len(cols) + 1) // 2})"
-        s.header(data.get("echeances_title", "Les échéances du planning"), sub)
+        s.header(data.get("echeances_title", tr(data, "Les échéances du planning")), sub)
         for j, col in enumerate(cols[k:k + 2]):
-            trs = [(HDR, [{"text": x, "bold": True, "fill": t["header"], "color": "FFFFFF"} for x in ("Domaine", "Élément du planning", "Date")])]
+            trs = [(HDR, [{"text": x, "bold": True, "fill": t["header"], "color": "FFFFFF"} for x in (tr(data, "Domaine"), tr(data, "Élément du planning"), tr(data, "Date"))])]
             for gi, (dom, es) in enumerate(col):
                 band = t["band1"] if gi % 2 == 0 else t["band2"]
                 for i, e in enumerate(es):
@@ -499,7 +511,7 @@ def status_slides(data, t):
         return []
     COLS = [800000, 1400000, 750000, 2700000, 1950000, 744000]
     CPL = [16, 27, 14, 56, 39, 14]
-    hdr = ["Domaine", "Sujet", "Statut", "Situation", "Levier en cours", "Échéance"]
+    hdr = [tr(data, x) for x in ("Domaine", "Sujet", "Statut", "Situation", "Levier en cours", "Échéance")]
     out = []; n = len(st["slides"])
     for k, sl in enumerate(st["slides"]):
         s = Slide(t)
@@ -511,7 +523,7 @@ def status_slides(data, t):
                 nl = max(nlines(r["subject"], CPL[1]), nlines(r["situation"], CPL[3]), nlines(r.get("lever", ""), CPL[4]), nlines(r.get("due", ""), CPL[5]))
                 first = ({"text": sec["domain"], "bold": True, "span": len(sec["rows"]), "fill": t["band1"]} if i == 0 else {"merged": True, "fill": t["band1"]})
                 trs.append((nl * 112000 + 95000, [first, {"text": r["subject"], "bold": True, "fill": t["band2"]},
-                            {"text": r["status"], "bold": True, "fill": f, "color": c, "algn": "ctr"},
+                            {"text": tr(data, r["status"]), "bold": True, "fill": f, "color": c, "algn": "ctr"},
                             {"text": r["situation"], "fill": t["band2"]}, {"text": r.get("lever", ""), "fill": t["band2"]},
                             {"text": r.get("due", ""), "fill": t["band2"]}]))
         tot = s.table(300000, 1100000, COLS, trs)
@@ -720,7 +732,7 @@ def write_xlsx(data, out, template=None):
         s = s[:m.start(1)] + body + s[m.end(1):]
     _cache(4); _cache(5)
     # legende compacte : pastille de couleur en J (colonne etroite), libelle en K ; B-E videes
-    LEG = [("Fait", 57), ("À faire", 58), ("Week-end", 59), ("Jour férié", 60), ("Autre", 61)]
+    LEG = [(tr(data, x), n) for x, n in (("Fait", 57), ("À faire", 58), ("Week-end", 59), ("Jour férié", 60), ("Autre", 61))]
     def _restyle(rown, col, style, value=None):
         nonlocal s
         m = re.search(rf'<row r="{rown}"([^>]*)>(.*?)</row>', s, re.S)
@@ -743,7 +755,7 @@ def write_xlsx(data, out, template=None):
     for r in range(129, 135):
         for col in "BCDE":
             _restyle(r, col, 47)
-    _restyle(129, "J", 106, "Légende"); _restyle(129, "K", 108)
+    _restyle(129, "J", 106, tr(data, "Légende")); _restyle(129, "K", 108)
     for i, (lab, st_) in enumerate(LEG):
         _restyle(130 + i, "J", st_); _restyle(130 + i, "K", 47, lab)
     # fusions de la colonne B par couloir
