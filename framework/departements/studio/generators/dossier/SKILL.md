@@ -33,6 +33,8 @@ Charte et règles : skill `framework/charte/skills/slide-style/SKILL.md` ; maque
 python3 framework/pm.py run dossier <mission>              # slides, sources, état du PPTX (retouché ou non)
 python3 framework/pm.py run dossier <mission> --build      # dossier.json -> dossier.pptx + index.html
 python3 framework/pm.py run dossier <mission> --sync       # dossier.pptx retouché -> dossier.json -> index.html
+python3 framework/departements/studio/generators/dossier/dossier.py <mission> --pptx <Type>_<file_tag>.pptx --only <ids>
+                                                            # version PowerPoint d'un livrable, à côté de son Excel
 python3 framework/pm.py run dossier <mission> --sync --dry-run   # ce qui serait repris, sans rien écrire
 ```
 
@@ -67,8 +69,13 @@ sauvegarde).
 ```
 
 Types de slide (`kind`) : `cover`, `section`, `table`, `tiles_table`, `progress`, `burndown`, `sprint`,
-`gantt`, `milestones`, `meteo`, `matrix`, `diagram` (blocs et flèches sur un canevas 1000 × h : schémas
-inter-équipes, architecture), `gate`, `weekly`, `mail`. Cellules de tableau : texte (`**gras**`),
+`gantt` (statique, ou `"from_planning": {"lanes": [...]}` : dessiné depuis planning.json, voir le
+générateur `planning` ; `shades` pour les vacances, `day_ticks` pour l'échelle au jour), `gate` (ou `"from_gate": "<id>"` : critères, état et porteurs tirés de `gate.yml` ; `"from_gate": "all"`
+sur une slide `table` = vue d'ensemble des portes GTF placées sur le planning via `kore` / `date`), `onepager`
+(slide unique dans le gabarit du client, si une mission le demande), `milestones`, `meteo`, `matrix`,
+`diagram` (blocs et flèches sur un canevas 1000 × h : schémas inter-équipes, architecture, diagramme de
+séquence), `gate`, `weekly`, `mail`. Tableau regroupé : `"group": true` sur la table affiche la première colonne une seule fois par groupe
+(lignes déjà triées) ; l'Excel source garde la valeur sur chaque ligne. Cellules de tableau : texte (`**gras**`),
 `pill` (statut), `dot` (niveau de risque), `raci`, `heat` (ETP), `st` (pastille de chantier), `bar`
 (avancement %), `stack` (répartition des états). Exemple complet : `profiles/demo/dossier.json`.
 

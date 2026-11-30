@@ -15,6 +15,8 @@ Usage :
   planning.py <mission> --pptx out.pptx                 deck complet
   planning.py <mission> --xlsx out.xlsx [--template t]  Gantt Excel
   planning.py <mission> --json                          donnees normalisees (dont les echeances)
+  planning.py <mission> --from-xlsx gantt.xlsx [...]     met d'abord planning.json a jour depuis le Gantt Excel
+  planning.py <mission> --onepager out.pptx              tout le planning sur une slide (gabarit du client)
 
 Lecture seule vis-a-vis des systemes : ecrit UNIQUEMENT les fichiers demandes, en local. Le report
 dans un deck/classeur partage suit le deroule Office (framework/garde-fous/_deroule-office.md).
@@ -803,6 +805,16 @@ def main(argv):
     def opt(name):
         return args[args.index(name) + 1] if name in args else None
     data, src = load_data(mission, opt("--input"))
+    if opt("--from-xlsx"):
+        # the Gantt Excel is the edited file: its tasks and dates update planning.json first
+        sys.path.insert(0, str(HERE))
+        import xlsx_import
+        if Path(src).suffix != ".json":
+            print("[!] --from-xlsx updates a planning.json source only"); return 2
+        rep = xlsx_import.sync(data, xlsx_import.read_rows(opt("--from-xlsx")))
+        Path(src).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"from {Path(opt('--from-xlsx')).name} : {rep['rows']} rows read, {rep['updated']} updated, "
+              f"{rep['added']} added, {rep['removed']} removed -> {Path(src).name}")
     if "--json" in args:
         print(json.dumps({"source": str(src), "echeances": echeances(data), "checks": checks(data), "data": data}, ensure_ascii=False, indent=1))
         return 0

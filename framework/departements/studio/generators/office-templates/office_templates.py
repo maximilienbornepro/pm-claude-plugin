@@ -46,6 +46,7 @@ MISSION = CLIENT = OWNER = HEADER_RIGHT = MISSION_ID = ""
 VERSION_DATE = T0 = date.today()
 LOGO = None
 C = {}
+FILE_TAG = ""
 
 
 def T(text):
@@ -571,9 +572,10 @@ def build_raci(path):
                 body_cell(ws.cell(r, 2 + j, v), center=True)
             rc = role_cols.format(r=r)
             na = sum(v in ("A", "A/R") for v in vals)
-            fx(ws.cell(r, n - 1), f'=IF($A{r}="","",IF(COUNTIF({rc},"A")+COUNTIF({rc},"A/R")=1,"OK",'
-                                  f'IF(COUNTIF({rc},"A")+COUNTIF({rc},"A/R")=0,"A manquant","Plusieurs A")))',
-               "OK" if na == 1 else "A manquant" if na == 0 else "Plusieurs A")
+            if len(ROLES) > 1:  # the single-A check means nothing for a one-role matrix
+                fx(ws.cell(r, n - 1), f'=IF(OR($A{r}="",COUNTA({rc})=0),"",IF(COUNTIF({rc},"A")+COUNTIF({rc},"A/R")=1,"OK",'
+                                      f'IF(COUNTIF({rc},"A")+COUNTIF({rc},"A/R")=0,"A manquant","Plusieurs A")))',
+                   "" if not any(vals) else "OK" if na == 1 else "A manquant" if na == 0 else "Plusieurs A")
             body_cell(ws.cell(r, n - 1), center=True)
             ws.cell(r, n - 1).font = font(9, color=GRIS)
             body_cell(ws.cell(r, n))
@@ -904,11 +906,12 @@ TARGETS = [  # (drive folder under 02 - Project Management, file prefix, builder
 
 def configure(mission):
     """Load style and content from the mission profile into the module globals."""
-    global LANG, MISSION_ID, MISSION, CLIENT, OWNER, HEADER_RIGHT, VERSION_DATE, T0, LOGO, C, HAIR, THIN, BLACK, CELL_BORDER
+    global LANG, MISSION_ID, MISSION, CLIENT, FILE_TAG, OWNER, HEADER_RIGHT, VERSION_DATE, T0, LOGO, C, HAIR, THIN, BLACK, CELL_BORDER
     p = prof.load(mission)["profile"] or {}
     base = prof.mission_dir(mission)
     MISSION_ID = mission
     MISSION = CLIENT = str(p.get("name") or mission)
+    FILE_TAG = str(p.get("file_tag") or MISSION.replace(" ", "_"))  # e.g. Kering_KORE: <Type>_<tag>.xlsx
     team = p.get("team") or []
     tpm = next((m for m in team if isinstance(m, dict) and str(m.get("role", "")).upper().startswith("TPM")), None)
     OWNER = f'{tpm.get("name")} (TPM)' if tpm else ""
@@ -970,7 +973,7 @@ def main():
     for folder, prefix, fn in TARGETS:
         if only and prefix.lower() not in only:
             continue
-        path = out / folder / f"{prefix}_{MISSION.replace(' ', '_')}.xlsx"
+        path = out / folder / f"{prefix}_{FILE_TAG}.xlsx"
         exists = path.exists()
         if exists and not args.force:
             print(f"  = {path.relative_to(out)}  (existe : laissé tel quel)")

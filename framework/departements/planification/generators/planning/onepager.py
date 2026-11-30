@@ -139,7 +139,7 @@ def clear_body(slide, date_label):
     for shp in list(slide.shapes):
         top = shp.top / 12700 if shp.top is not None else 0
         txt = shp.text_frame.text.strip() if shp.has_text_frame else ""
-        if date_label and re.fullmatch(r"[A-Z][a-z]+ \d{1,2}", txt):
+        if date_label and top < HEAD_TOP and re.fullmatch(r"[A-Z][a-z]+ \d{1,2}", txt):
             p = shp.text_frame.paragraphs[0]
             for r in p.runs[1:]:
                 r._r.getparent().remove(r._r)
@@ -151,6 +151,16 @@ def clear_body(slide, date_label):
 
 
 def render(data, template, slide_no, out):
+    prs = Presentation(template)
+    slide = keep_only(prs, slide_no)
+    clear_body(slide, data.get("onepager", {}).get("date_label"))
+    y = draw_body(Canvas(slide), data)
+    prs.save(out)
+    return y
+
+
+def draw_body(c, data):
+    """Everything between the header and the legend, on any canvas (PPTX Canvas or SvgCanvas)."""
     op = data.get("onepager", {})
     start = D(data["start"])
     end = D(op["window_end"]) if op.get("window_end") else start + dt.timedelta(weeks=int(data.get("weeks", 20)))
@@ -159,10 +169,6 @@ def render(data, template, slide_no, out):
     X1 = lambda d: X(D(d) + dt.timedelta(days=1))  # noqa: E731  (end of that day)
     today = D(op.get("today") or dt.date.today().isoformat())
 
-    prs = Presentation(template)
-    slide = keep_only(prs, slide_no)
-    clear_body(slide, op.get("date_label"))
-    c = Canvas(slide)
     lanes = data["lanes"]
     sections = [ln for ln in lanes if not ln.get("role")]
     golive = next((ln for ln in lanes if ln.get("role") == "golive"), None)
@@ -277,25 +283,82 @@ def render(data, template, slide_no, out):
         x = X(today)
         c.line(x, 72, x, BODY_BOTTOM - 2, ORANGE, 1)
         c.text(x - 28, BODY_BOTTOM - 2, 57, 6, "today", size=5.5, color=ORANGE, bold=True, align="c")
-
-    prs.save(out)
     return y
 
 
-def main(argv):
-    if len(argv) < 1 or "--template" not in argv or "--out" not in argv:
-        print(__doc__)
-        return 2
-    data = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
-    tpl = argv[argv.index("--template") + 1]
-    out = argv[argv.index("--out") + 1]
-    sl = int(argv[argv.index("--slide") + 1]) if "--slide" in argv else 1
-    bottom = render(data, tpl, sl, out)
-    if bottom > BODY_BOTTOM:
-        print(f"ATTENTION : the rows end at {bottom:.0f} pt, below the legend ({BODY_BOTTOM} pt): remove or merge rows.", file=sys.stderr)
-    print(f"one-slide planning : {out}")
-    return 0
+# ---------------------------------------------------------------- SVG (HTML dossier)
+LEGEND = [("bar", KIND["spec"], "Spec"), ("bar", KIND["build"], "Build"), ("bar", KIND["qa"], "QA"),
+          ("bar", KIND["uat"], "Design & UAT"), ("dot", "E8A33D", "Spec ends"), ("tag", "F3DEDA", "Not planned yet"),
+          ("diamond", RED, "Go-live")]
 
 
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+def _esc(t):
+    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+class SvgCanvas:
+    """Same drawing calls as Canvas, written as SVG in points (viewBox 960 x 540)."""
+
+    def __init__(self):
+        self.o = []
+
+    def rect(self, x, y, w, h, color, radius=None, alpha=None):
+        r = f' rx="{min(w, h) * radius:.2f}"' if radius else ""
+        op = f' fill-opacity="{alpha / 100:.2f}"' if alpha is not None else ""
+        self.o.append(f'<rect x="{x:.2f}" y="{y:.2f}" width="{max(w, .5):.2f}" height="{h:.2f}"{r} fill="#{color}"{op}/>')
+
+    def diamond(self, cx, cy, size, color):
+        h = size / 2
+        self.o.append(f'<polygon points="{cx:.2f},{cy - h:.2f} {cx + h:.2f},{cy:.2f} {cx:.2f},{cy + h:.2f} {cx - h:.2f},{cy:.2f}" fill="#{color}"/>')
+
+    def line(self, x1, y1, x2, y2, color, w=.75):
+        self.o.append(f'<line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" stroke="#{color}" stroke-width="{w}"/>')
+
+    def text(self, x, y, w, h, runs, size=6, color=INK, bold=False, align="l", anchor="m"):
+        if isinstance(runs, str):
+            runs = [(runs, {})]
+        spans = "".join(
+            f'<span style="font-size:{st.get("size", size)}px;font-weight:{700 if st.get("bold", bold) else 400};'
+            f'color:#{st.get("color", color)}">{_esc(t)}</span>' for t, st in runs)
+        ai = {"m": "center", "t": "flex-start", "b": "flex-end"}[anchor]
+        ta = {"l": "left", "c": "center", "r": "right"}[align]
+        self.o.append(f'<foreignObject x="{x:.2f}" y="{y:.2f}" width="{max(w, 1):.2f}" height="{max(h, 1):.2f}" overflow="visible">'
+                      f'<div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:{ai};height:100%;'
+                      f'white-space:pre-wrap;line-height:1.15"><div style="width:100%;text-align:{ta}">{spans}</div></div></foreignObject>')
+
+
+def draw_frame(c, data):
+    """Header, date sticker, body and legend: the full slide on a blank canvas (no client template)."""
+    op = data.get("onepager", {})
+    c.rect(0, 0, 960, 540, "FFFFFF")
+    c.text(28, 14, 600, 29, op.get("title", "PLANNING"), size=24, anchor="t")
+    if op.get("date_label"):
+        c.rect(870.3, 21.9, 69, 21.1, "262626", radius=.25)
+        c.text(870.3, 21.9, 69, 21.1, op["date_label"], size=7, color="FFFFFF", bold=True, align="c")
+    bottom = draw_body(c, data)
+    x = 25
+    for kind, color, label in LEGEND:
+        if kind == "bar":
+            c.rect(x, 516.5, 18.7, 5.8, color, radius=.5)
+            w = 18.7
+        elif kind == "dot":
+            c.rect(x, 516.1, 6.5, 6.5, color, radius=.5)
+            w = 6.5
+        elif kind == "tag":
+            c.rect(x, 515.4, 18.7, 7.9, color, radius=.3)
+            w = 18.7
+        else:
+            c.diamond(x + 3.6, 519.4, 7.2, color)
+            w = 7.2
+        c.text(x + w + 4, 514, 90, 10.8, label, size=6.5)
+        x += w + 8 + len(label) * 3.6
+    return bottom
+
+
+def svg(data):
+    """The whole one-slide planning as an SVG string (HTML dossier)."""
+    c = SvgCanvas()
+    draw_frame(c, data)
+    return ('<svg class="onepager" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" '
+            'style="display:block;width:100%;height:100%;font-family:var(--sans, Montserrat, Arial, sans-serif)">'
+            + "".join(c.o) + "</svg>")

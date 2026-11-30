@@ -119,6 +119,19 @@ Exemple, tableau des états :
   pour les filets et jalons.
 - Mêmes couleurs partout pour un même sens : niveau de risque, statut de sujet, état de ticket.
 - Tableaux sans grille, un filet fin entre les lignes, 6 à 10 lignes au plus ; au-delà, pagination.
+- **Catégories regroupées sur les slides, répétées dans l'Excel** : quand un tableau a une colonne de
+  catégorie (domaine, area, couloir, phase), la slide l'affiche **une seule fois par groupe** (lignes triées
+  par catégorie, `"group": true` sur la table du dossier) ; le classeur Excel garde la valeur **sur chaque
+  ligne** pour pouvoir filtrer. Une pagination coupe entre deux groupes, jamais au milieu d'un groupe.
+- Dans une cellule, **une ligne par élément**, jamais une énumération à virgules quand les éléments sont
+  des chantiers ou des actions distincts.
+
+## 4 bis. Livrables : toujours Excel et PowerPoint
+
+Chaque livrable tabulaire (RACI, roadmap, planning, périmètre, risques…) existe en **deux fichiers côte à
+côte** : le classeur Excel (la donnée, une ligne par élément) et le PowerPoint de restitution (les slides
+du dossier, exportées avec `dossier.py <mission> --pptx <fichier> --only <ids>`). Après toute modification,
+régénérer les deux. Noms : `<Type>_<file_tag>.<ext>`, `file_tag` venant du profil (ex. `Kering_KORE`).
 
 ## 5. Logo du client
 
