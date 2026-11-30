@@ -34,11 +34,11 @@ project_management:
   - { drive: "06 - Risques",            notion: "Risques",            office: ["Risks_<MISSION>.xlsx"] }
   - { drive: "07 - Architecture (DAT)", notion: "Architecture (DAT)" }
   - { drive: "08 - GATE",               notion: "GATE",               office: ["GATE1_<MISSION>.pptx"] }
-  - { drive: "09 - Contacts",           notion: "Contacts",           office: ["Contacts_<MISSION>.xlsx"] }
 
 # Pages Notion SANS dossier Drive. Le scaffold les cree sous Project Management (jamais a la racine).
 notion_only:
   - { notion: "Hebdo",                  notion_db: "sujets" }   # porte la DB "Suivi des sujets"
+  - { notion: "Contacts" }                                   # annuaire tenu dans Notion seulement (pas de dossier ni d'Excel)
 
 # Bases Notion portees par une page (notion_db). Le scaffold cree la page + la DB (bonnes proprietes +
 # la bonne vue) et y insere les EXEMPLES du sample. `rows_from` = la liste du sample a transformer en lignes.
