@@ -824,6 +824,22 @@ def main(argv):
             write_pptx(slides, opt("--pptx"))
             print(f"deck : {opt('--pptx')} ({len(slides)} slides : Gantt, echeances, situation, tableaux)")
         did = True
+    if opt("--onepager"):
+        # the whole planning on ONE slide, inside a reference slide of the client's deck (onepager.py)
+        op = data.get("onepager") or {}
+        tpl = opt("--onepager-template") or op.get("template")
+        if not tpl:
+            print("[!] --onepager needs a reference deck: --onepager-template <deck.pptx> or onepager.template in planning.json")
+            return 2
+        tplp = Path(tpl).expanduser()
+        if not tplp.is_absolute() and src and (Path(src).parent / tplp).exists():
+            tplp = Path(src).parent / tplp
+        sys.path.insert(0, str(HERE))
+        import onepager
+        bottom = onepager.render(data, str(tplp), int(opt("--slide") or op.get("slide", 1)), opt("--onepager"))
+        if bottom > onepager.BODY_BOTTOM:
+            print(f"ATTENTION : rows end at {bottom:.0f} pt, below the legend: merge or remove rows.", file=sys.stderr)
+        print(f"one-slide planning : {opt('--onepager')} (reference {tplp.name})"); did = True
     if opt("--xlsx"):
         n = write_xlsx(data, opt("--xlsx"), opt("--template"))
         print(f"Gantt Excel : {opt('--xlsx')} ({n} lignes)"); did = True
