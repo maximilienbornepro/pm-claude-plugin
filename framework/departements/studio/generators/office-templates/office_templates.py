@@ -469,11 +469,13 @@ def build_roadmap(path):
     ws = wb.active
     ws.title = "Roadmap"
     fixed = [("Chantier / jalon", 34), ("Type", 9), ("Porteur", 15), ("Début", 11), ("Fin", 11), ("Statut", 13), ("Avancement", 11)]
-    start = T0 - timedelta(days=T0.weekday())  # Monday of t0
-    weeks = [start + timedelta(weeks=i) for i in range(30)]
+    first_day = dt(C.get("roadmap_start")) or T0
+    start = first_day - timedelta(days=first_day.weekday())  # Monday of the first week shown
+    weeks = [start + timedelta(weeks=i) for i in range(int(C.get("roadmap_weeks", 30)))]
     nf = len(fixed)
     n = nf + len(weeks)
-    band(ws, n, "Roadmap", "Chantiers et jalons de la mission, à la semaine.", "chaque semaine")
+    band(ws, n, "Roadmap", "Chantiers et jalons de la mission, à la semaine.", "chaque semaine",
+         examples="roadmap" not in C.get("donnees_reelles", []))
     for i, (_, w) in enumerate(fixed, 1):
         ws.column_dimensions[L(i)].width = w
     for j in range(len(weeks)):
@@ -502,7 +504,7 @@ def build_roadmap(path):
     for i in range(1, nf + 1):
         ws.cell(7, i).border = Border(bottom=BLACK)
         ws.merge_cells(start_row=6, start_column=i, end_row=7, end_column=i)
-    items = [(x["nom"], x["type"], x.get("porteur", ""), dt(x.get("debut")), dt(x["fin"]), x.get("statut", "À venir"),
+    items = [(x["nom"], x["type"], x.get("porteur", ""), dt(x.get("debut")), dt(x.get("fin")), x.get("statut", "À venir"),
               x.get("avancement", 0)) for x in C["roadmap"]]
     first, last = 8, 30
     wl, wr = L(nf + 1), L(n)
@@ -527,9 +529,11 @@ def build_roadmap(path):
         name, kind, _, d0, d1, _, prog = it
         for j, wk in enumerate(weeks):
             cell = ws.cell(r, nf + 1 + j)
+            if not d1:
+                continue
             if kind == "Jalon" and wk <= d1 < wk + timedelta(days=7):
                 CACHE[(ws.title, cell.coordinate)] = "◆"
-            elif kind == "Chantier" and wk + timedelta(days=6) >= d0 and wk <= d1:
+            elif kind == "Chantier" and d0 and wk + timedelta(days=6) >= d0 and wk <= d1:
                 done = prog > 0 and wk < d0 + timedelta(days=((d1 - d0).days + 1) * prog)
                 CACHE[(ws.title, cell.coordinate)] = BAR
                 # static look for viewers without conditional formats; Excel's rules take over
