@@ -388,8 +388,14 @@ def k_gantt(D, s, sl, y):
     ly = y + 3.2
     for i, ln in enumerate(g["lanes"]):
         D.text(s, X0, ly + .55, 12, 1.2, ln["n"], size=.85, caps=True, spacing=1.8, name=f"dx:lane_name:{i}")
-        D.rect(s, px(ln["a"]), ly + .5, px(ln["b"]) - px(ln["a"]), 1.6, "sable", name=f"dx:lane:{i}")
-        D.rect(s, px(ln["a"]), ly + .5, max(px(ln["done"]) - px(ln["a"]), .1), 1.6, ln["c"], name=f"dx:done:{i}")
+        if "segs" in ln or "ms" in ln:  # detailed lane (not round-tripped by --sync)
+            for j, sg in enumerate(ln.get("segs", [])):
+                D.rect(s, px(sg["a"]), ly + .5, max(px(sg["b"]) - px(sg["a"]), .3), 1.6, sg.get("c", "taupe"), name=f"dx:seg:{i}:{j}")
+            for j, d in enumerate(ln.get("ms", [])):
+                D.diamond(s, px(d), ly + 1.3, .45, "encre", name=f"dx:lane_ms:{i}:{j}")
+        else:
+            D.rect(s, px(ln["a"]), ly + .5, px(ln["b"]) - px(ln["a"]), 1.6, "sable", name=f"dx:lane:{i}")
+            D.rect(s, px(ln["a"]), ly + .5, max(px(ln["done"]) - px(ln["a"]), .1), 1.6, ln["c"], name=f"dx:done:{i}")
         D.line(s, X0, ly + 3.2, X0 + XW, ly + 3.2, color="voile")
         ly += GANTT["lane_h"]
     t = px(g["today"]["d"])

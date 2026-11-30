@@ -561,6 +561,13 @@ def gantt_svg(g):
     o.append("</g>")
     for i, ln in enumerate(lanes):
         y = 60 + 50 * i
+        if "segs" in ln or "ms" in ln:  # detailed lane: several planned segments and point milestones
+            for sg in ln.get("segs", []):
+                o.append(f'<rect x="{num(px(sg["a"]))}" y="{y}" width="{num(max(px(sg["b"]) - px(sg["a"]), 2))}" height="18" '
+                         f'fill="{hexc(sg.get("c", "taupe"))}"><title>{esc(sg.get("t", ""))}</title></rect>')
+            for d in ln.get("ms", []):
+                o.append(f'<rect x="{num(px(d) - 6)}" y="{y + 3}" width="12" height="12" transform="rotate(45 {num(px(d))} {y + 9})" fill="#1A1A1A"/>')
+            continue
         a, b, done = px(ln["a"]), px(ln["b"]), px(ln.get("done", ln["a"]))
         o.append(f'<rect x="{num(a)}" y="{y}" width="{num(b - a)}" height="18" fill="#E9DFD1"/>')
         if ln.get("done", ln["a"]) > ln["a"]:
