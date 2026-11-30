@@ -504,9 +504,17 @@ def build_roadmap(path):
     for i in range(1, nf + 1):
         ws.cell(7, i).border = Border(bottom=BLACK)
         ws.merge_cells(start_row=6, start_column=i, end_row=7, end_column=i)
-    items = [(x["nom"], x["type"], x.get("porteur", ""), dt(x.get("debut")), dt(x.get("fin")), x.get("statut", "À venir"),
-              x.get("avancement", 0)) for x in C["roadmap"]]
-    first, last = 8, 30
+    # lines: a section header (str) each time the item's "section" changes, then the item itself
+    lines, current = [], None
+    for x in C["roadmap"]:
+        sec = x.get("section")
+        if sec and sec != current:
+            lines.append(sec)
+            current = sec
+        lines.append((x["nom"], x["type"], x.get("porteur", ""), dt(x.get("debut")), dt(x.get("fin")),
+                      x.get("statut", "À venir"), x.get("avancement", 0)))
+    first = 8
+    last = max(30, first + len(lines) + 5)
     wl, wr = L(nf + 1), L(n)
     for r in range(first, last + 1):
         ws.row_dimensions[r].height = 24
@@ -522,8 +530,19 @@ def build_roadmap(path):
             cell.font = Font(name=SANS, size=10, color=NOIR)
             cell.alignment = CENTER
             cell.border = Border(bottom=HAIR, left=HAIR if weeks[j].day <= 7 else None)
-    for i, it in enumerate(items):
+    for i, it in enumerate(lines):
         r = first + i
+        if isinstance(it, str):  # section header row: sand band, no timeline formula
+            ws.row_dimensions[r].height = 22
+            for c in range(1, n + 1):
+                cell = ws.cell(r, c)
+                cell.value = None
+                CACHE.pop((ws.title, cell.coordinate), None)
+                cell.fill = fill(SABLE)
+                cell.border = Border(bottom=THIN)
+            ws.cell(r, 1, it).font = Font(name=SERIF, size=11, color=NOIR)
+            ws.cell(r, 1).alignment = Alignment(vertical="center", indent=1)
+            continue
         for c, v in enumerate(it, 1):
             ws.cell(r, c).value = v
         name, kind, _, d0, d1, _, prog = it
@@ -547,7 +566,7 @@ def build_roadmap(path):
     ws.conditional_formatting.add(rng, FormulaRule(
         formula=[f'AND($B{first}="Chantier",$D{first}<>"",{wl}$7+6>=$D{first},{wl}$7<=$E{first})'],
         fill=fill(GRIS_CLAIR), font=Font(name=SANS, color=GRIS_CLAIR), stopIfTrue=True))
-    ws.conditional_formatting.add(rng, FormulaRule(formula=[f"AND(TODAY()>={wl}$7,TODAY()<{wl}$7+7)"], fill=fill(IVOIRE)))
+    ws.conditional_formatting.add(rng, FormulaRule(formula=[f'AND($B{first}<>"",TODAY()>={wl}$7,TODAY()<{wl}$7+7)'], fill=fill(IVOIRE)))
     ws.conditional_formatting.add(f"{wl}7:{wr}7", FormulaRule(formula=[f"AND(TODAY()>={wl}$7,TODAY()<{wl}$7+7)"],
                                   fill=fill(NOIR_CF), font=Font(name=SANS, size=7, bold=True, color=BLANC)))
     ws.conditional_formatting.add(f"A{first}:A{last}", FormulaRule(formula=[f'$B{first}="Jalon"'], font=Font(name=SANS, italic=True, color=ANTHRACITE)))
@@ -563,7 +582,7 @@ def build_roadmap(path):
         (None, "À quoi sert ce classeur"),
         ("Objet", "Donner la vue d'ensemble des chantiers et jalons de la mission, partagée avec <CLIENT> et reprise dans les supports de comité."),
         ("Où il vit", "SharePoint de la mission · 02 - Project Management / 03 - Roadmap."),
-        ("Lien avec Notion", "Le planning détaillé (workstreams, Gantt) vit dans Notion, page Planning. Cette roadmap en est la vue client, au niveau chantier."),
+        ("Lien avec le planning", "Le planning détaillé est le Gantt Excel du dossier 04 - Planning. Cette roadmap en est la vue client, au niveau chantier, rangée par sections."),
         ("Mise à jour", "Chaque semaine, après le point hebdo."),
         (None, "Règles"),
         ("Saisie", "Un chantier a un début et une fin ; un jalon n'a qu'une date de fin. Les barres et les ◆ se dessinent seuls."),

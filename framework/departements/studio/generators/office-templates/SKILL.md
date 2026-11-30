@@ -33,7 +33,7 @@ affiche les vraies valeurs et les barres, pas des 0.
   `NOIR`, `IVOIRE`, `SABLE`, `GRIS`…), `identity.logos` (`<client>-blanc.png` ou `logo-blanc.png`
   remplace le nom en texte).
 - `profiles/<mission>/office-templates.json` (optionnel) : le contenu - `risks`, `raci` (`roles`,
-  `phases`, `note_roles`), `roadmap` (+ `roadmap_start`, `roadmap_weeks` pour la fenêtre de la frise), `donnees_reelles` (classeurs sans la mention « exemples »),
+  `phases`, `note_roles`), `roadmap` (clé `section` par ligne pour grouper, + `roadmap_start`, `roadmap_weeks` pour la fenêtre de la frise), `donnees_reelles` (classeurs sans la mention « exemples »),
   `scope`, `header_right`. Une clé absente reprend les exemples
   génériques. Dates en `AAAA-MM-JJ` ou relatives à t0 (`+3w`, `+10d`).
 
