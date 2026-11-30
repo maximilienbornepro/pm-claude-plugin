@@ -13,6 +13,7 @@ Usage :
 """
 from __future__ import annotations
 
+import base64
 import importlib.util
 import json
 import re
@@ -236,6 +237,17 @@ EXTRA_CSS = r"""
 FILE_EXT = re.compile(r"\.[A-Za-z0-9]{1,6}$")
 
 
+
+# Chrome labels follow the deck's language (deck["lang"]: "fr" by default, "en" for English deliverables).
+LANG = "fr"
+_EN = {"Probabilité": "Likelihood", "Probabilité ↑": "Likelihood ↑", "Impact": "Impact", "Source": "Source",
+       "Sommaire": "Contents", "Dossier projet": "Project file", "Dossier projet · Sommaire": "Project file · Contents"}
+
+
+def _t(fr):
+    return _EN.get(fr, fr) if LANG == "en" else fr
+
+
 def _load(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
@@ -377,7 +389,7 @@ def cell_html(v, col, st_titles, tag="td", total=False):
         inner = f'<span class="dot {esc(v["dot"])}"></span>{rich(t)}'
     elif "raci" in v:
         r = v["raci"]
-        classes += ["r", r]
+        classes += ["r", r[0]]  # "A/R" takes the colours of A
         inner, align = esc(r), "raci"
     elif "heat" in v:
         classes.append(_heat_class(v["heat"]))
@@ -526,39 +538,71 @@ def chart_svg(c, big=True, label="Burn-down en jours"):
 
 
 def gantt_svg(g):
-    gx, gw = 220, 752
+    gx = 270                              # label column, with room between the label and the bars
+    gw = 980 - gx
     days = g["days"]
     lanes = g["lanes"]
+    LH = 34 if g.get("dense") else 50     # lane pitch
+    BH = 14 if g.get("dense") else 18     # bar height
 
     def px(d):
         return gx + gw * d / days
 
     top = 44
-    bottom = top + 50 * len(lanes) + 6
+    bottom = top + LH * len(lanes) + 6
     H = bottom + 30
     o = [f'<svg viewBox="0 0 1000 {H}" preserveAspectRatio="xMidYMid meet" aria-label="Gantt">']
+    for sh in g.get("shades", []):        # holidays: a band across every lane, labelled on top
+        a, b = px(max(sh["a"], 0)), px(min(sh["b"], days))
+        if b > a:
+            o.append(f'<rect x="{num(a)}" y="{top - 4}" width="{num(b - a)}" height="{bottom - top + 4}" fill="#EBDDCF" opacity=".75"/>')
+            o.append(f'<text x="{num((a + b) / 2)}" y="{bottom + 12}" text-anchor="middle" font-size="10.5" font-weight="600" '
+                     f'letter-spacing=".4" fill="#7A1F23">{esc(sh.get("label", "").upper())}</text>')
     o.append('<g font-size="11" letter-spacing=".3" fill="#8A8580">')
     o += [f'<text x="{num(px(d))}" y="18">{esc(lab)}</text>' for d, lab in g.get("months", [])]
     o.append('</g><g stroke="#D9D3CA">')
     o += [f'<line x1="{num(px(d) - 10)}" y1="8" x2="{num(px(d) - 10)}" y2="{bottom}"/>' for d, _ in g.get("months", []) if d]
-    o.append('</g><g font-size="10" fill="#8A8580">')
-    o += [f'<text x="{num(px(d))}" y="36">{esc(lab)}</text>' for d, lab in g.get("weeks", [])]
-    o.append('</g><g font-size="13" fill="#1A1A1A" letter-spacing=".3">')
-    o += [f'<text x="0" y="{72 + 50 * i}">{esc(ln["n"])}</text>' for i, ln in enumerate(lanes)]
+    weekly = len(g.get("weeks", [])) > 12          # one label per Monday: smaller, centred on the tick
+    o.append(f'</g><g font-size="{8.5 if weekly else 10}" fill="#8A8580">')
+    o += [f'<text x="{num(px(d))}" y="34"{" text-anchor=\"middle\"" if weekly else ""}>{esc(lab)}</text>' for d, lab in g.get("weeks", [])]
+    o.append("</g>")
+    if g.get("day_ticks"):                           # one tick per day, a taller one and a faint line on Mondays
+        mondays = {d for d, _ in g.get("weeks", [])}
+        o.append('<g stroke="#B5AFA6" stroke-width=".6">')
+        o += [f'<line x1="{num(px(k))}" y1="{38 if k in mondays else 40}" x2="{num(px(k))}" y2="43"/>' for k in range(g["days"] + 1)]
+        o.append('</g><g stroke="#ECE6DD" stroke-width=".6">')
+        o += [f'<line x1="{num(px(k))}" y1="44" x2="{num(px(k))}" y2="{bottom}"/>' for k in sorted(mondays)]
+        o.append("</g>")
+    o.append("<g>")
+    fs = 12 if g.get("dense") else 13
+    o.append(f'</g><g font-size="{fs}" fill="#1A1A1A" letter-spacing=".3">')
+    o += [f'<text x="0" y="{top + LH * i + LH / 2 + 4}">{esc(ln["n"])}</text>' for i, ln in enumerate(lanes)]
     o.append('</g><g stroke="#ECE6DD">')
-    o += [f'<line x1="0" y1="{92 + 50 * i}" x2="980" y2="{92 + 50 * i}"/>' for i in range(len(lanes) - 1)]
+    o += [f'<line x1="0" y1="{top + LH * (i + 1)}" x2="980" y2="{top + LH * (i + 1)}"/>' for i in range(len(lanes) - 1)]
     o.append("</g>")
     for i, ln in enumerate(lanes):
-        y = 60 + 50 * i
+        y = top + LH * i + (LH - BH) / 2
+        if "segs" in ln or "ms" in ln or "note" in ln:  # detailed lane: segments, point milestones, a note
+            for sg in ln.get("segs", []):
+                o.append(f'<rect x="{num(px(sg["a"]))}" y="{num(y)}" width="{num(max(px(sg["b"]) - px(sg["a"]), 2))}" height="{BH}" '
+                         f'fill="{hexc(sg.get("c", "taupe"))}"><title>{esc(sg.get("t", ""))}</title></rect>')
+            for d in ln.get("ms", []):
+                c = y + BH / 2
+                o.append(f'<rect x="{num(px(d) - 5)}" y="{num(c - 5)}" width="10" height="10" transform="rotate(45 {num(px(d))} {num(c)})" fill="#1A1A1A"/>')
+            if ln.get("note"):
+                nx = min(px(ln["note"]["d"]), 980 - len(ln["note"]["t"]) * 5.6)
+                o.append(f'<text x="{num(nx)}" y="{num(y + BH / 2 + 4)}" font-size="11" font-style="italic" '
+                         f'fill="#7A1F23">{esc(ln["note"]["t"])}</text>')
+            continue
         a, b, done = px(ln["a"]), px(ln["b"]), px(ln.get("done", ln["a"]))
-        o.append(f'<rect x="{num(a)}" y="{y}" width="{num(b - a)}" height="18" fill="#E9DFD1"/>')
+        o.append(f'<rect x="{num(a)}" y="{num(y)}" width="{num(b - a)}" height="{BH}" fill="#E9DFD1"/>')
         if ln.get("done", ln["a"]) > ln["a"]:
-            o.append(f'<rect x="{num(a)}" y="{y}" width="{num(done - a)}" height="18" fill="{hexc(ln.get("c", "noir"))}"/>')
+            o.append(f'<rect x="{num(a)}" y="{num(y)}" width="{num(done - a)}" height="{BH}" fill="{hexc(ln.get("c", "noir"))}"/>')
     t = g.get("today")
-    if t:
+    if t and 0 <= t["d"] <= days:
         X = px(t["d"])
         o.append(f'<line x1="{num(X)}" y1="{top}" x2="{num(X)}" y2="{bottom}" stroke="#7A1F23"/>')
-        o.append(f'<text x="{num(X + 4)}" y="{bottom + 12}" font-size="11" fill="#7A1F23" letter-spacing=".3">'
+        o.append(f'<text x="{num(X + 4)}" y="{bottom + 26}" font-size="11" fill="#7A1F23" letter-spacing=".3">'
                  f'{esc(t["label"])}</text>')
     for m in g.get("milestones", []):
         X = px(m["d"])
@@ -566,11 +610,10 @@ def gantt_svg(g):
         lab = m["label"]
         o.append(f'<rect x="{num(X - 5)}" y="{bottom + 5}" width="10" height="10" transform="rotate(45 {num(X)} {bottom + 10})" '
                  f'fill="{col}"/>')
-        if X + 9 + len(lab) * 8.6 < 1000:
-            o.append(f'<text x="{num(X + 9)}" y="{bottom + 28}" font-size="11" letter-spacing=".3" fill="{col}">{esc(lab)}</text>')
-        else:
-            o.append(f'<text x="{num(X - 12)}" y="{bottom + 28}" text-anchor="end" font-size="11" letter-spacing=".3" '
-                     f'fill="{col}">{esc(lab)}</text>')
+        half = len(lab) * 3.6                 # centred under the diamond, kept inside the canvas
+        cx = min(max(X, half), 1000 - half)
+        o.append(f'<text x="{num(cx)}" y="{bottom + 28}" text-anchor="middle" font-size="11" letter-spacing=".3" '
+                 f'fill="{col}">{esc(lab)}</text>')
     o.append("</svg>")
     return "".join(o)
 
@@ -745,12 +788,12 @@ def k_meteo(sl, ctx):
 
 
 def k_matrix(sl, ctx):
-    cells = ['<div class="ax ay" style="grid-row:1/5">Probabilité</div>']
+    cells = [f'<div class="ax ay" style="grid-row:1/5">{_t("Probabilité")}</div>']
     for r in range(4):
         for c in range(4):
             chips = "".join(f'<span class="chip">{esc(i)}</span>' for i in sl.get("chips", {}).get(f"{r},{c}", []))
             cells.append(f'<div class="cell {esc(sl["grid"][r][c])}">{chips}</div>')
-    cells.append('<div></div><div class="ax" style="grid-column:2/6">Impact</div>')
+    cells.append(f'<div></div><div class="ax" style="grid-column:2/6">{_t("Impact")}</div>')
     items = []
     for it in sl.get("top", []):
         items.append(f'<li><span class="id">{esc(it["id"])}</span><span class="lb">{rich(it["t"])}<small>{rich(it.get("lev", ""))}</small>'
@@ -832,7 +875,7 @@ def chrome(sl, deck, page, dark, logos):
     src = ""
     if sl.get("src"):
         src = (f'<a class="src" href="{esc(src_href(sl["src"]))}" title="Ouvrir la source">'
-               f'Source · {esc(sl["src"])} ↗</a>')
+               f'{_t("Source")} · {esc(sl["src"])} ↗</a>')
     o.append(f'<div class="foot"><span>{esc(project)} · {esc(sl.get("section", ""))}</span>{src}<span>{page:02d}</span></div>')
     return "".join(o)
 
@@ -860,6 +903,20 @@ def content_html(sl, deck, page, logos, sid, body, fit=False):
             + head + body + "</section>")
 
 
+def _onepager_mod():
+    path = Path(__file__).resolve().parents[3] / "planification" / "generators" / "planning" / "onepager.py"
+    spec = importlib.util.spec_from_file_location("pmf_onepager", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def onepager_html(sl, mission_dir: Path, sid):
+    data = json.loads((mission_dir / sl.get("planning", "planning.json")).read_text(encoding="utf-8"))
+    return (f'<section id="{esc(sid)}" class="slide" style="background:#fff">'
+            + _onepager_mod().svg(data) + "</section>")
+
+
 def agenda_html(deck, page, logos):
     groups = _agenda_full(deck)
     ncol = max(1, min(4, len(groups)))
@@ -869,8 +926,10 @@ def agenda_html(deck, page, logos):
         h = f'<a href="#{esc(anchor)}">{nn}{esc(title)}</a>' if anchor else f"{nn}{esc(title)}"
         lis = "".join(f'<li><a href="#{esc(i)}">{esc(t)}</a></li>' for i, t in items)
         blocks.append(f"<div><h3>{h}</h3><ul>{lis}</ul></div>")
-    sl = {"kind": "agenda", "section": "Sommaire", "eyebrow": "Dossier projet · Sommaire", "title": "Sommaire"}
-    body = f'<nav class="agenda" style="grid-template-columns: repeat({ncol}, 1fr);">{"".join(blocks)}</nav>'
+    sl = {"kind": "agenda", "section": _t("Sommaire"), "eyebrow": _t("Dossier projet · Sommaire"), "title": _t("Sommaire")}
+    dense = sum(len(g[3]) for g in groups) > 28   # long deck: a slightly smaller agenda so it fits
+    body = (f'<nav class="agenda" style="grid-template-columns: repeat({ncol}, 1fr);{" zoom:.9;" if dense else ""}">'
+            f'{"".join(blocks)}</nav>')
     return content_html(sl, deck, page, logos, "sommaire", body)
 
 
@@ -889,7 +948,41 @@ def _copy_logos(deck, mission_dir: Path, out_dir: Path) -> dict:
     return out
 
 
+def font_css(fonts, mission_dir: Path | None = None):
+    """Deck-level typography (deck["fonts"]): the family replaces the charter's Helvetica Neue.
+
+    fonts["files"] lists font files (paths relative to the mission folder) that are
+    embedded as base64 @font-face, so the HTML renders the font offline and in previews
+    that block external requests. Without files, the family is loaded from Google Fonts.
+    """
+    if not fonts or not fonts.get("light"):
+        return ""
+    fam = fonts["light"]
+    faces = []
+    for f in fonts.get("files") or []:
+        src = Path(f["path"])
+        if not src.is_absolute() and mission_dir:
+            src = mission_dir / src
+        if not src.exists():
+            print(f"  (font file not found: {src})", file=sys.stderr)
+            continue
+        fmt = {".woff2": "woff2", ".woff": "woff", ".otf": "opentype"}.get(src.suffix.lower(), "truetype")
+        mime = {"woff2": "font/woff2", "woff": "font/woff", "opentype": "font/otf"}.get(fmt, "font/ttf")
+        data = base64.b64encode(src.read_bytes()).decode()
+        faces.append(f'@font-face {{ font-family: "{fam}"; font-weight: {f.get("weight", 400)}; '
+                     f'font-style: {f.get("style", "normal")}; font-display: swap; '
+                     f'src: url(data:{mime};base64,{data}) format("{fmt}"); }}')
+    link = ""
+    if not faces and fonts.get("google", True):
+        link = (f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family='
+                f'{fam.replace(" ", "+")}:wght@300;400;500;600;700&display=swap">\n')
+    return (link + "<style>" + "\n".join(faces)
+            + f':root {{ --sans: "{fam}", "Helvetica Neue", Arial, sans-serif; }} svg text {{ font-weight: 400; }}</style>\n')
+
+
 def build(deck: dict, mission_dir: Path, logos: dict) -> str:
+    global LANG
+    LANG = str(deck.get("lang", "fr"))[:2]
     slides, page = [], 0
     ids = slide_ids(deck)
     has_cover = any(sl["kind"] == "cover" for sl in deck["slides"])
@@ -905,16 +998,18 @@ def build(deck: dict, mission_dir: Path, logos: dict) -> str:
             slides.append(agenda_html(deck, page, logos))
         elif k == "section":
             slides.append(section_html(sl, deck, page, logos, sid))
+        elif k == "onepager":  # the client's one-slide planning, drawn full slide from planning.json
+            slides.append(onepager_html(sl, Path(mission_dir), sid))
         else:
             fn = KINDS.get(k)
             if fn is None:
                 raise ValueError(f"slide {n} ({sid}) : kind inconnu « {k} »")
             ctx = {"mission_dir": Path(mission_dir), "uid": f"d{n}"}
             slides.append(content_html(sl, deck, page, logos, sid, fn(sl, ctx), fit=k in FIT))
-    title = f"{deck.get('project', '')} · Dossier projet"
+    title = f"{deck.get('project', '')} · {_t('Dossier projet')}"
     return ("<!doctype html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}</style>\n</head>\n<body>\n"
+            f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}</style>\n{font_css(deck.get('fonts'), mission_dir)}</head>\n<body>\n"
             + "\n\n".join(slides) + "\n</body>\n</html>\n")
 
 

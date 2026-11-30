@@ -62,7 +62,7 @@ departements:
     label: Studio
     role: Designer
     mission: mettre en forme les livrables (dossier projet, deck, architecture, documents, POC)
-    generators: [dossier, deck-gate, archi, poc, office]
+    generators: [dossier, deck-gate, archi, poc, office, office-templates]
     skills: []
     agents: [archi-audit, doc-writer, adservio-writer]
     routines: []

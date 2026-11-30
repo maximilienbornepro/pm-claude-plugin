@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "framework" / "lib"))
 import yamlmin  # noqa: E402
 
 TRK = ROOT / "templates" / "trackers"
-OBJECTS = ["sujets", "planning", "raci", "risks"]      # ordre d'affichage
+OBJECTS = ["sujets", "planning", "raci", "risks", "contacts"]      # ordre d'affichage
 
 
 def solutions():

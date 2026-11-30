@@ -1,0 +1,21 @@
+# Template "Contacts" - solution NOTION. Annuaire de la mission, tenu dans Notion seulement
+# (pas de dossier Drive ni d'Excel). Une ligne = une personne.
+# GENERIQUE. Note parseur : une map flow PAR LIGNE, pas de virgule DANS une chaîne.
+
+object: contacts
+solution: notion
+title: "Contacts"
+
+properties: ["Nom:title", "Role:text", "Organisation:select", "Email:email", "Telephone:phone", "Instances:multi_select", "Notes:text"]
+
+options:
+  Organisation: [Client, Equipe projet, Partenaire]
+  Instances: [Comite de pilotage, Point hebdo, Ateliers]
+
+views:
+  - { name: "Tous", type: table, sort: "Organisation" }
+  - { name: "Par organisation", type: board, group_by: "Organisation" }
+
+contacts:
+  - { nom: "A. Exemple", role: "Sponsor", organisation: "Client", instances: "Comite de pilotage" }
+  - { nom: "B. Exemple", role: "TPM", organisation: "Equipe projet", instances: "Point hebdo" }

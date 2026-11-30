@@ -163,7 +163,6 @@ avant d'être écrit.
   `export_drawio.py` (modèle → .drawio par écran), `import_drawio.py` (.drawio → modèle, logos déduits),
   `enrich.py` (import brut → rôles, couleurs, chemin principal, loupes, cadre EKS, étages, questions),
   `abstraction.py` (couches : modes, propositions, questions), `render.py`/`KNOWLEDGE.md` (primitives, conventions).
-- **Tests** : `framework/harness/test_archi.py` (couches, loupes, style de référence, séquences, import figé, aller-retour et import draw.io).
 - **Config de mission** : `profiles/<mission>/architecture.yml` (chemin du modèle, artefacts, cibles).
 - **Artefacts** : le `model.json` et le HTML vivent côté mission ; la config les pointe.
 

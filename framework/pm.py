@@ -7,7 +7,6 @@ restent derriere leurs propres flags (--apply...) et la validation en session.
     python3 framework/pm.py list
     python3 framework/pm.py run <generateur> <mission> [args...]
     python3 framework/pm.py missions
-    python3 framework/pm.py test [--quick]     # verificateur + tous les tests (voir harness/run_tests.py)
 
 Exemples :
     python3 framework/pm.py run jira-sprints-audit <mission>
@@ -53,6 +52,7 @@ GEN = {
     "method":              ("framework/departements/direction/generators/method/method.py",                 "montre la methode de la mission en donnee (baremes, seuils, trames, tracabilite)", True),
     "templates":           ("framework/departements/direction/generators/templates/templates.py",           "registre des templates (objet x solution : sujets/planning/raci/risks, notion/excel)", True),
     "office":              ("framework/departements/studio/generators/office/office.py",                 "cree un xlsx depuis un template excel si absent, l'edite chirurgicalement si present (OneDrive)", False),
+    "office-templates":    ("framework/departements/studio/generators/office-templates/office_templates.py", "classeurs Office styles du scaffold (RACI, Roadmap, Scope, Risques) aux couleurs de la mission, en local", False),
     "weekly-report":       ("framework/departements/communication/generators/weekly-report/collect.py",         "CR hebdo du projet (par semaine, archive) depuis les prompts + mails + artefacts ; demande la semaine", True),
     "trace-audit":         ("framework/departements/suivi/generators/trace-audit/trace_audit.py",       "ruptures de la chaine de tracabilite (besoin->ticket->POC->test) ; dit ou aller (lecture seule)", True),
     "console":             ("framework/departements/direction/generators/console/console.py",               "consoles de gestion en direct sur localhost : plugin (/) et projet (/projet) ; lecture seule", True),
@@ -114,8 +114,6 @@ def main():
         print(" ".join(missions())); return 0
     if cmd == "run":
         return do_run(sys.argv[2:])
-    if cmd == "test":
-        return subprocess.call([sys.executable, str(ROOT / "framework" / "harness" / "run_tests.py"), *sys.argv[2:]])
     if cmd == "demo":
         return subprocess.call([sys.executable, str(ROOT / "framework" / "demo.py"), *sys.argv[2:]])
     print(f"commande inconnue: {cmd}  (list | run | missions | demo)"); return 2

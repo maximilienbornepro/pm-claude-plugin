@@ -13,6 +13,7 @@ La slide est retrouvée par le nom de son titre : `dx:slide:<id>`.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 import tempfile
@@ -33,8 +34,19 @@ X0, XW = 6.0, 88.0
 FOOT_Y = 52.4
 EXT = (".xlsx", ".pptx", ".drawio", ".html", ".md", ".json", ".yml")
 # Shared geometry (pptx_sync inverts it)
-GANTT = dict(gx_off=13.0, gw_off=14.0, lane_h=3.7)
+GANTT = dict(gx_off=16.0, gw_off=17.0, lane_h=3.7, lane_h_dense=2.6)
 CHART_INNER = dict(x=.06, y=.08, w=.92, h=.78)  # plot area inside the chart frame (fractions)
+
+
+
+# Chrome labels follow the deck's language (deck["lang"]: "fr" by default, "en" for English deliverables).
+LANG = "fr"
+_EN = {"Probabilité": "Likelihood", "Probabilité ↑": "Likelihood ↑", "Impact": "Impact", "Source": "Source",
+       "Sommaire": "Contents", "Dossier projet": "Project file", "Dossier projet · Sommaire": "Project file · Contents"}
+
+
+def _t(fr):
+    return _EN.get(fr, fr) if LANG == "en" else fr
 
 
 def slide_ids(deck):
@@ -87,7 +99,7 @@ def chrome(D, s, sl, deck, n, dark):
     if sl.get("src"):
         first = sl["src"].split(" · ")[0].strip()
         link = first if Path(first).suffix in EXT else None
-        D.text(s, 22, FOOT_Y, 56, 1.2, [[(f"Source · {sl['src']} ↗", {"link": link})]], size=.85, color="encre", align="c",
+        D.text(s, 22, FOOT_Y, 56, 1.2, [[(f"{_t('Source')} · {sl['src']} ↗", {"link": link})]], size=.85, color="encre", align="c",
                spacing=1.2, name="dx:src")
 
 
@@ -134,7 +146,7 @@ def cell_of(v, colspec, size, total=False):
     elif "dot" in v:
         runs = [("● ", {"color": S.LEVEL[v["dot"]], "size": size * 1.1}), (t, {"color": color})]
     elif "raci" in v:
-        fill, fg = S.RACI[v["raci"]]
+        fill, fg = S.RACI.get(v["raci"]) or S.RACI[v["raci"][0]]  # "A/R" takes the colours of A
         runs, align = [(v["raci"], {"color": fg, "font": S.F_REG})], "c"
     elif "heat" in v:
         h = v["heat"]
@@ -368,22 +380,48 @@ def gantt_geom(y, days):
 def k_gantt(D, s, sl, y):
     g = sl["gantt"]
     gx, gw, px = gantt_geom(y, g["days"])
+    LH = GANTT["lane_h_dense"] if g.get("dense") else GANTT["lane_h"]
+    BH = 1.2 if g.get("dense") else 1.6
+    n = len(g["lanes"])
+    for i, sh in enumerate(g.get("shades", [])):  # holidays band, labelled under the lanes
+        a, b = px(max(sh["a"], 0)), px(min(sh["b"], g["days"]))
+        if b > a:
+            D.rect(s, a, y + 2.6, b - a, .6 + n * LH, "EBDDCF", name=f"dx:shade:{i}")
+            D.text(s, a - 3, y + 3.4 + n * LH, b - a + 6, 1.1, sh.get("label", ""), size=.7, color="bordeaux", caps=True,
+                   spacing=1.6, align="c", name=f"dx:shade_label:{i}")
     for d, lab in g["months"]:
         D.text(s, px(d), y, 12, 1.2, lab, size=.75, color="gris", caps=True, spacing=2.4)
         if d:
-            D.line(s, px(d), y, px(d), y + 2.4 + len(g["lanes"]) * GANTT["lane_h"], color="filet")
+            D.line(s, px(d), y, px(d), y + 2.4 + n * LH, color="filet")
+    weekly = len(g["weeks"]) > 12
     for d, lab in g["weeks"]:
-        D.text(s, px(d), y + 1.4, 4, 1, lab, size=.66, color="gris")
+        if weekly:  # one label per Monday, centred on a tick, and a faint weekly line
+            D.text(s, px(d) - 2, y + 1.3, 4, .9, lab, size=.5, color="gris", align="c")
+            D.line(s, px(d), y + 2.3, px(d), y + 2.4 + n * LH, color="voile")
+        else:
+            D.text(s, px(d), y + 1.4, 4, 1, lab, size=.66, color="gris")
     ly = y + 3.2
     for i, ln in enumerate(g["lanes"]):
-        D.text(s, X0, ly + .55, 12, 1.2, ln["n"], size=.85, caps=True, spacing=1.8, name=f"dx:lane_name:{i}")
-        D.rect(s, px(ln["a"]), ly + .5, px(ln["b"]) - px(ln["a"]), 1.6, "sable", name=f"dx:lane:{i}")
-        D.rect(s, px(ln["a"]), ly + .5, max(px(ln["done"]) - px(ln["a"]), .1), 1.6, ln["c"], name=f"dx:done:{i}")
-        D.line(s, X0, ly + 3.2, X0 + XW, ly + 3.2, color="voile")
-        ly += GANTT["lane_h"]
-    t = px(g["today"]["d"])
-    D.line(s, t, y + 2.4, t, ly + .4, color="bordeaux", w=1, name="dx:today")
-    D.text(s, t + .4, ly + .4, 20, 1.2, g["today"]["label"], size=.72, color="bordeaux", caps=True, spacing=1.8, name="dx:today_label")
+        bt = ly + (LH - BH) / 2 - .3
+        D.text(s, X0, bt - .1, GANTT["gx_off"] - 1.5, BH + .4, ln["n"], size=.75 if g.get("dense") else .85, caps=True,
+               spacing=1.4, name=f"dx:lane_name:{i}")
+        if "segs" in ln or "ms" in ln or "note" in ln:  # detailed lane (not round-tripped by --sync)
+            for j, sg in enumerate(ln.get("segs", [])):
+                D.rect(s, px(sg["a"]), bt, max(px(sg["b"]) - px(sg["a"]), .3), BH, sg.get("c", "taupe"), name=f"dx:seg:{i}:{j}")
+            for j, d in enumerate(ln.get("ms", [])):
+                D.diamond(s, px(d), bt + BH / 2, .45, "encre", name=f"dx:lane_ms:{i}:{j}")
+            if ln.get("note"):
+                D.text(s, px(ln["note"]["d"]), bt - .1, 40, BH + .4, ln["note"]["t"], size=.72, color="bordeaux",
+                       name=f"dx:lane_note:{i}")
+        else:
+            D.rect(s, px(ln["a"]), bt, px(ln["b"]) - px(ln["a"]), BH, "sable", name=f"dx:lane:{i}")
+            D.rect(s, px(ln["a"]), bt, max(px(ln["done"]) - px(ln["a"]), .1), BH, ln["c"], name=f"dx:done:{i}")
+        D.line(s, X0, ly + LH - .5, X0 + XW, ly + LH - .5, color="voile")
+        ly += LH
+    if 0 <= g["today"]["d"] <= g["days"]:
+        t = px(g["today"]["d"])
+        D.line(s, t, y + 2.4, t, ly + .4, color="bordeaux", w=1, name="dx:today")
+        D.text(s, t + .4, ly + 1.6, 20, 1.2, g["today"]["label"], size=.72, color="bordeaux", caps=True, spacing=1.8, name="dx:today_label")
     for i, m in enumerate(g["milestones"]):
         X = px(m["d"])
         D.diamond(s, X, ly + 1.0, .55, m["c"], name=f"dx:ms:{i}")
@@ -451,8 +489,8 @@ def k_matrix(D, s, sl, y):
                 p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER
                 rr = p.add_run(); rr.text = cid; rr.font.size = Pt(S.pt_of(.72)); rr.font.name = S.F_REG; rr.font.color.rgb = S.rgb("encre")
     gh = 4 * ch + 3 * gap
-    D.text(s, mx, my + gh + .5, 4 * cw + 3 * gap, 1.2, "Impact", size=.78, color="gris", caps=True, spacing=2.4, align="c")
-    D.text(s, mx, my - 1.6, 20, 1.2, "Probabilité ↑", size=.72, color="gris", caps=True, spacing=1.8)
+    D.text(s, mx, my + gh + .5, 4 * cw + 3 * gap, 1.2, _t("Impact"), size=.78, color="gris", caps=True, spacing=2.4, align="c")
+    D.text(s, mx, my - 1.6, 20, 1.2, _t("Probabilité ↑"), size=.72, color="gris", caps=True, spacing=1.8)
     lx, lw = X0 + 44, XW - 44
     yy = y
     for i, it in enumerate(sl["top"]):
@@ -592,8 +630,8 @@ def _jump(run, src_slide, dst_slide):
 def agenda_slide(D, deck, by_id, project):
     """« Sommaire » right after the cover: sections (level 0) and their slides (level 1), each a link."""
     s = D.new(layout=1)
-    D.text(s, X0, 4.4, 80, 1.2, "Dossier projet · Sommaire", size=.95, color="gris", caps=True, spacing=4.5, name="dx:eyebrow")
-    D.placeholder(s, 0, X0, 5.9, 80, 3.0, "Sommaire", size=2.4, color="encre", name="dx:slide:sommaire")
+    D.text(s, X0, 4.4, 80, 1.2, _t("Dossier projet · Sommaire"), size=.95, color="gris", caps=True, spacing=4.5, name="dx:eyebrow")
+    D.placeholder(s, 0, X0, 5.9, 80, 3.0, _t("Sommaire"), size=2.4, color="encre", name="dx:slide:sommaire")
     groups = agenda(deck)
     half = (sum(len(g[2]) + 1 for g in groups) + 1) // 2
     cols, cur, n = [[], []], 0, 0
@@ -619,12 +657,15 @@ def agenda_slide(D, deck, by_id, project):
         for para, sid in zip(frame.paragraphs, targets):
             if sid and sid in by_id and para.runs:
                 _jump(para.runs[0], s, by_id[sid])
-    chrome(D, s, {"section": "Sommaire", "kind": "agenda"}, deck, 2, False)
+    chrome(D, s, {"section": _t("Sommaire"), "kind": "agenda"}, deck, 2, False)
     return s
 
 
 def render(deck, mdir, out, only=None):
+    global LANG
+    LANG = str(deck.get("lang", "fr"))[:2]
     mdir = Path(mdir)
+    S.set_fonts(deck.get("fonts"))
     D = S.Deck(mdir, deck.get("logos"))
     ids = slide_ids(deck)
     by_id, warnings = {}, []
@@ -644,6 +685,15 @@ def render(deck, mdir, out, only=None):
             D.line(s, 47, 33.2, 53, 33.2, color="or", w=.75)
             D.placeholder(s, 1, 10, 35, 80, 2, sl["sub"], size=1.5, color="D8D2CA", spacing=.3, align="c", name="dx:sub")
             chrome(D, s, sl, deck, num, True)
+        elif k == "onepager":  # the client's one-slide planning, drawn full slide from planning.json
+            s = D.new(layout=6)
+            path = Path(__file__).resolve().parents[3] / "planification" / "generators" / "planning" / "onepager.py"
+            spec = importlib.util.spec_from_file_location("pmf_onepager", path)
+            op = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(op)
+            op.draw_frame(op.Canvas(s), json.loads((mdir / sl.get("planning", "planning.json")).read_text(encoding="utf-8")))
+            by_id[sid] = s
+            continue
         elif k == "section":
             s = D.new(dark=True, layout=2)
             lines = sl["title"].split("\n")
