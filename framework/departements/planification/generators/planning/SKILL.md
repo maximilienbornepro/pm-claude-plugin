@@ -42,6 +42,21 @@ couloirs) : impossible qu'elles divergent. Idem pour le Gantt Excel.
   Un statut autre que OK **doit** avoir un levier (contrôle).
 - Excel : police **Calibri** partout (ou `theme.xlsx_font`) ; colonnes facultatives `owner` (Porteur), `team` (Équipe), `entity` (Entité), `progress` (0..1) sur les éléments.
 
+## Éléments liés au fichier d'actions (one-pager)
+
+Un élément du planning peut prendre sa date dans `deliverables.yml`, pour que la slide Planning dise la même chose que
+les slides d'actions, de build et de QA :
+- `"from_action": "A-074"` : jalon daté à la date revue (sinon la Baseline) de l'action ; barre : fin à cette date ;
+- `"from_action_start": "A-0xx"` : début de la barre à la date de cette autre action ;
+- `"from_qa": 2` : barre de QA sur Dev test de la phase 2, depuis son action « QA on Dev test » pendant deux semaines,
+  arrêtée le jour ouvré avant le passage en STG Live (P-015), même calcul que la slide QA.
+`onepager.bind(data, mdir)` applique ces liens au rendu (pptx et html) ; `planning.json` n'est pas modifié et reste la
+référence pour tout le reste. Chaque écart entre `planning.json` et les actions est affiché au rendu (`[planning] ...`)
+et listé par `onepager.check(data, mdir)` : on reporte alors la date dans `planning.json` pour que le Gantt suive.
+Dans une slide `onepager`, `"hide_items": [ids]` masque des éléments remplacés par une autre ligne (le Gantt les garde).
+Ne jamais lier ni modifier les éléments lus par les slides de build et de QA (`kpi_data` : ligne `highlight` par maison,
+P-015, P-050 à P-053, releases, go-lives, sprints) : leur rendu doit rester identique.
+
 ## Usage
 ```bash
 python3 framework/pm.py run planning <mission>                          # relecture markdown + contrôles

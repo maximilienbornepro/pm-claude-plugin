@@ -1135,6 +1135,8 @@ def _onepager_mod():
 
 def onepager_html(sl, mission_dir: Path, sid):
     data = json.loads((mission_dir / sl.get("planning", "planning.json")).read_text(encoding="utf-8"))
+    if hasattr(_onepager_mod(), "bind"):  # dates of the bound items taken from the actions file
+        data = _onepager_mod().bind(data, mission_dir)[0]
     return (f'<section id="{esc(sid)}" class="slide" style="background:#fff">'
             + _onepager_mod().svg(_onepager_mod().view(data, sl)) + "</section>")
 

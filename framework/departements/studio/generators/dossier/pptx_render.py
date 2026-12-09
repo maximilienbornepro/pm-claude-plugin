@@ -1314,7 +1314,12 @@ def render(deck, mdir, out, only=None):
             spec = importlib.util.spec_from_file_location("pmf_onepager", path)
             op = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(op)
-            op.draw_frame(op.Canvas(s), op.view(json.loads((mdir / sl.get("planning", "planning.json")).read_text(encoding="utf-8")), sl))
+            pdata = json.loads((mdir / sl.get("planning", "planning.json")).read_text(encoding="utf-8"))
+            if hasattr(op, "bind"):  # dates of the bound items taken from the actions file
+                pdata, drift = op.bind(pdata, mdir)
+                for i, l, k, o, n, w in drift:  # the Gantt stays the reference: show where it differs from the actions
+                    print(f"[planning] {i} « {l} » : {k} {o or '-'} dans planning.json, {n} d'après {w}", file=sys.stderr)
+            op.draw_frame(op.Canvas(s), op.view(pdata, sl))
             by_id[sid] = s
             continue
         elif k == "section":

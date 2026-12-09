@@ -423,11 +423,90 @@ def _translate(o, m):
     return m.get(o, o) if isinstance(o, str) else o
 
 
+def _actions(mdir):
+    """Actions of deliverables.yml (one flow mapping per line): {id: {due, revised, status, sub, name}}."""
+    out = {}
+    f = Path(mdir) / "deliverables.yml"
+    if not f.exists():
+        return out
+    for line in f.read_text(encoding="utf-8").splitlines():
+        m = re.search(r'\bid: "([A-Z]-\d+)"', line)
+        if not m:
+            continue
+        g = lambda k: (re.search(r'\b%s: "((?:[^"\\]|\\.)*)"' % k, line) or [None, None])[1]  # noqa: E731
+        st = re.search(r'\bstatus: ([a-z_]+)', line)
+        out[m.group(1)] = {"due": g("due"), "revised": g("revised"), "sub": g("sub"), "name": g("name"),
+                           "status": st.group(1) if st else None}
+    return out
+
+
+def _ddmm(v, a, z):
+    """« 14/12 » -> date, the year chosen so that it falls in the planning window [a, z] (or closest to it)."""
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})", str(v or ""))
+    if not m:
+        return None
+    d, mo = int(m.group(1)), int(m.group(2))
+    cands = [dt.date(y, mo, d) for y in (a.year - 1, a.year, a.year + 1, z.year + 1)]
+    inside = [c for c in cands if a - dt.timedelta(days=60) <= c <= z + dt.timedelta(days=60)]
+    return min(inside or cands, key=lambda c: abs((c - a).days))
+
+
+def bind(data, mdir):
+    """Planning items bound to the actions file, so that the one-pager shows the same dates as the action slides:
+      item.from_action "A-072"   milestone: date = revised (or baseline) date of the action ; bar: end = that date
+      item.from_action_start     bar: start = date of this other action
+      item.from_qa 2             bar: QA on Dev test of phase 2, from its action for two weeks, stopped the working day
+                                 before the switch to STG Live (P-015), as on the QA slide
+    planning.json is not changed: it stays the reference for everything else. Returns (bound data, list of changes)."""
+    acts = _actions(mdir)
+    if not acts:
+        return data, []
+    data = copy.deepcopy(data)
+    a0 = D(data["start"]); z0 = D((data.get("onepager") or {}).get("window_end") or data["start"]) + dt.timedelta(days=120)
+    items = {it.get("id"): it for ln in data["lanes"] for row in ln["rows"] for it in row if it.get("id")}
+    hol = {dt.date(2026, 12, 25), dt.date(2027, 1, 1)} | {D(h) for h in data.get("holidays", []) if isinstance(h, str)}
+    stg = items.get("P-015", {}).get("date")
+    changes = []
+    def when(aid):
+        x = acts.get(aid) or {}
+        return _ddmm(x.get("revised") or x.get("due"), a0, z0)
+    def setd(it, key, d, why):
+        if d and it.get(key) != d.isoformat():
+            changes.append((it.get("id"), it.get("label"), key, it.get(key), d.isoformat(), why))
+            it[key] = d.isoformat()
+    for it in items.values():
+        if it.get("from_action"):
+            d = when(it["from_action"])
+            setd(it, "date" if it.get("type") in ("milestone", "note") else "end", d, it["from_action"])
+        if it.get("from_action_start"):
+            setd(it, "start", when(it["from_action_start"]), it["from_action_start"])
+        if it.get("from_qa"):
+            n = int(it["from_qa"])
+            aid = next((k for k, x in acts.items() if x.get("sub") == f"Phase {n}" and str(x.get("name", "")).startswith("QA on Dev test")), None)
+            st = when(aid) if aid else None
+            if not st:
+                continue
+            en = st + dt.timedelta(days=14)
+            if stg and en >= D(stg):
+                en = D(stg) - dt.timedelta(days=1)
+            while en.weekday() >= 5 or en in hol:
+                en -= dt.timedelta(days=1)
+            setd(it, "start", st, aid); setd(it, "end", en, aid)
+    return data, changes
+
+
+def check(data, mdir):
+    """Where planning.json and the actions file disagree (bound items), as lines to show the user."""
+    _, ch = bind(data, mdir)
+    return [f"{i} « {l} »: {k} {o or '-'} in planning.json, {n} from {w}" for i, l, k, o, n, w in ch]
+
+
+
 def view(data, sl=None):
     """The planning as a slide shows it: {"hide_lanes": [lane names], "date_label": "December 7"} from the slide spec
     (a meeting deck can leave out a lane, e.g. the checkpoints, without touching planning.json)."""
     sl = sl or {}
-    if not any(sl.get(k) for k in ("hide_lanes", "date_label", "start", "window_end", "callout", "lang")):
+    if not any(sl.get(k) for k in ("hide_lanes", "hide_items", "date_label", "start", "window_end", "callout", "lang")):
         return data
     import copy
     data = copy.deepcopy(data)
@@ -438,6 +517,17 @@ def view(data, sl=None):
                     it.setdefault("red", "go / no-go" in it.get("label", "") or "Merge" in it.get("label", ""))
     if sl.get("hide_lanes"):
         data["lanes"] = [ln for ln in data["lanes"] if ln.get("name") not in sl["hide_lanes"]]
+    if sl.get("hide_items"):  # items replaced by another lane on this slide (planning.json keeps them, the Gantt is the reference)
+        for ln in data["lanes"]:
+            rows = []
+            for row in ln["rows"]:
+                kept = [it for it in row if it.get("id") not in sl["hide_items"]]
+                if kept and row and row[0].get("row") and kept[0] is not row[0] and not kept[0].get("row"):
+                    kept[0] = dict(kept[0], row=row[0]["row"])  # the line keeps its name
+                if kept:
+                    rows.append(kept)
+            ln["rows"] = rows
+        data["lanes"] = [ln for ln in data["lanes"] if ln.get("role") or ln["rows"]]
     if sl.get("date_label"):
         data.setdefault("onepager", {})["date_label"] = sl["date_label"]
     if sl.get("callout") == "proposal":  # computed before the zoom crops anything
