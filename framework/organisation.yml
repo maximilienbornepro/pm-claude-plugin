@@ -41,7 +41,7 @@ departements:
     generators: [risks, raci, traceability, trace-audit, docs-coherence-audit, notion-topics-audit]
     skills: []
     agents: [notion-topics-audit]
-    routines: [review-topics, review-risks]
+    routines: [review-topics, review-risks, teams-watch]
   - id: qualite
     label: Qualité du backlog
     role: Responsable qualité
@@ -55,14 +55,14 @@ departements:
     role: Chargé de communication
     mission: comptes rendus, weekly, ordres du jour, relances, transcriptions
     generators: [partner-report, weekly-report, meeting-agenda, activity, transcripts, slack, omi-sync]
-    skills: []
+    skills: [weekly-cr]
     agents: []
     routines: [draft-followups, morning-digest, collect-activity, omi-sync]
   - id: studio
     label: Studio
     role: Designer
     mission: mettre en forme les livrables (dossier projet, deck, architecture, documents, POC)
-    generators: [dossier, deck-gate, archi, poc, office, office-templates]
+    generators: [dossier, deck-gate, archi, poc, office, office-templates, livrables]
     skills: []
     agents: [archi-audit, doc-writer, adservio-writer]
     routines: []

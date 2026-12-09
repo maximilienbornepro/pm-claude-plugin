@@ -94,13 +94,15 @@ CHARTER_CSS = r"""
   .t td.n, .t th.n { text-align: right; font-variant-numeric: tabular-nums; }
   .t tr.tot td { border-top: 1px solid var(--encre); border-bottom: none; font-weight: 400; }
   .t.small td { font-size: .92cqw; padding: .7cqw .8cqw; }
+  .t.compact td { font-size: .88cqw; padding: .38cqw .8cqw; } .t.dense td, .t.dense th { font-size: .7cqw; padding: .22cqw .5cqw; } .t.compact.raci td.r { padding: .3cqw 0; }
   .dot { display: inline-block; width: .8cqw; height: .8cqw; margin-right: .6cqw; vertical-align: middle; }
   .pill { display: inline-block; font: 400 0.83cqw var(--sans); letter-spacing: .02em; text-transform: none; padding: .4cqw .8cqw; white-space: nowrap; }
 
   /* Levels / statuses: flat colour blocks */
   .l1 { background: #EEE8DF; } .l2 { background: var(--sable); } .l3 { background: var(--taupe); } .l4 { background: var(--bordeaux); color: #fff; }
-  .s-ok { background: var(--sauge); } .s-cours { background: var(--sable); } .s-risque { background: var(--taupe); }
-  .s-bloque { background: var(--bordeaux); color: #fff; } .s-afaire { background: var(--voile); } .s-fait { background: var(--noir); color: #fff; }
+  .s-ok { background: var(--sauge); } .s-cours { background: #2F5D8A; color: #fff; } .s-risque { background: #B3261E; color: #fff; }
+  .s-bloque { background: var(--noir); color: #fff; } .s-afaire { background: #fff; color: var(--gris); box-shadow: inset 0 0 0 1px var(--filet); }
+  .s-fait { background: var(--noir); color: #fff; }
 
   /* Risk matrix */
   .matrix { display: grid; grid-template-columns: 3cqw repeat(4, 1fr); grid-template-rows: repeat(4, 1fr) 2.6cqw; gap: .35cqw; height: 26cqw; }
@@ -109,6 +111,17 @@ CHARTER_CSS = r"""
   .matrix .ay { writing-mode: vertical-rl; transform: rotate(180deg); }
   .chip { display: inline-flex; align-items: center; justify-content: center; min-width: 2.6cqw; height: 2.6cqw; border-radius: 50%; background: var(--blanc); color: var(--encre); font: 400 .8cqw var(--sans); }
   .toplist { list-style: none; }
+  .m3 { display: grid; grid-template-columns: 2.4cqw 7cqw repeat(3, 1fr); grid-template-rows: repeat(3, 10cqw) auto auto; gap: .5cqw; margin-top: 2.4cqw; }
+  .m3 .ay { grid-row: 1/4; writing-mode: vertical-rl; transform: rotate(180deg); display: flex; align-items: center; justify-content: center; font: 400 1.1cqw var(--sans); color: var(--gris); }
+  .m3 .lab { display: flex; align-items: center; justify-content: center; font: 400 1.1cqw var(--sans); color: var(--gris); }
+  .m3 .ax { text-align: center; font: 400 1.1cqw var(--sans); color: var(--gris); }
+  .m3 .cell { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: .5cqw; padding: .6cqw; }
+  .m3 .chip { min-width: 3.6cqw; height: 3.6cqw; font-size: 1.15cqw; }
+  .matrix.wide { height: 34cqw; gap: .5cqw; } .matrix.wide .cell { flex-wrap: wrap; align-content: center; padding: .6cqw; }
+  .matrix.wide .chip { min-width: 3.6cqw; height: 3.6cqw; font-size: 1.15cqw; }
+  .msnotes { list-style: none; margin-top: 1.6cqw; columns: 2; column-gap: 3cqw; }
+  .msnotes li { font: 300 1.05cqw/1.45 var(--sans); padding: .45cqw 0; border-bottom: 1px solid var(--filet); break-inside: avoid; }
+  .msnotes b { font-weight: 500; }
   .toplist li { display: grid; grid-template-columns: 4cqw 1fr auto; align-items: baseline; gap: 1.2cqw; padding: 1.15cqw 0; border-bottom: 1px solid var(--filet); }
   .toplist .id { font: 300 .9cqw var(--sans); letter-spacing: .2em; color: var(--gris); }
   .toplist .lb { font: 300 1.25cqw/1.35 var(--sans); }
@@ -239,8 +252,35 @@ FILE_EXT = re.compile(r"\.[A-Za-z0-9]{1,6}$")
 
 
 # Chrome labels follow the deck's language (deck["lang"]: "fr" by default, "en" for English deliverables).
+
+# Deck option "readable": true -> larger, heavier type for a screen review, and content slides grow with their
+# content instead of being cut at 16:9 (Gantt and diagrams keep their 16:9 frame).
+READABLE_CSS = r"""
+  .slide { width: min(1280px, 96vw); }
+  .slide.content:not(.fit) { aspect-ratio: auto; min-height: calc(min(1280px, 96vw) * 9 / 16); padding-bottom: 7cqw; }
+  .eyebrow { font: 400 1.3cqw var(--sans); }
+  .title { font: 300 2.9cqw/1.15 var(--sans); }
+  .cap, .lead { font: 400 1.35cqw/1.5 var(--sans); color: #3d3a37; }
+  .t th { font: 600 1.1cqw var(--sans); color: var(--encre); padding: 0 .9cqw .9cqw; }
+  .t td, .t.small td, .t.compact td { font: 400 1.32cqw/1.45 var(--sans); padding: .75cqw .9cqw; }
+  .t th { font-size: 1.15cqw; }
+  .t td b, .t td strong { font-weight: 600; }
+  .msnotes li { font: 400 1.25cqw/1.45 var(--sans); }
+  .t td.k { letter-spacing: .02em; white-space: normal; color: #6b655f; }
+  .pill { font: 500 1.05cqw var(--sans); }
+  .foot { font: 400 1.05cqw var(--sans); }
+  .toplist .lb { font: 400 1.4cqw/1.4 var(--sans); }
+  .toplist .lb small { font: 400 1.1cqw/1.45 var(--sans); }
+  .toplist .id { font: 400 1.05cqw var(--sans); }
+  .matrix .ax { font: 400 1.1cqw var(--sans); }
+  .chip { font: 500 1cqw var(--sans); min-width: 3cqw; height: 3cqw; }
+  .col li, .wk > div > ul > li { font: 400 1.25cqw/1.45 var(--sans); }
+  .legend { font: 400 1.15cqw var(--sans); }
+  .tile .k, .tile .s, .dom .k, .dom .v { font-size: 1.1cqw; font-weight: 400; }
+"""
+
 LANG = "fr"
-_EN = {"Probabilité": "Likelihood", "Probabilité ↑": "Likelihood ↑", "Impact": "Impact", "Source": "Source",
+_EN = {"Élevée": "High", "Moyenne": "Medium", "Faible": "Low", "Moyen": "Medium", "Élevé": "High", "Probabilité": "Likelihood", "Probabilité ↑": "Likelihood ↑", "Impact": "Impact", "Source": "Source",
        "Sommaire": "Contents", "Dossier projet": "Project file", "Dossier projet · Sommaire": "Project file · Contents"}
 
 
@@ -322,11 +362,19 @@ def _agenda_full(deck):
             if cur[3]:
                 out.append(tuple(cur))
             cur = [_section_title(sl), sl.get("num", ""), sid, []]
-        else:
-            cur[3].append((sid, sl.get("title", "")))
+        elif sl.get("agenda", True):
+            t = agenda_title(sl)
+            if not cur[3] or cur[3][-1][1] != t:  # one entry for slides that repeat (Scope 1/4, 2/4…)
+                cur[3].append((sid, t))
     if cur[3]:
         out.append(tuple(cur))
     return out
+
+
+def agenda_title(sl):
+    """Agenda entry of a slide: its title without the « Section - » prefix."""
+    t = sl.get("title", "")
+    return t.split(" - ", 1)[1] if " - " in t else t
 
 
 def agenda(deck) -> list:
@@ -383,6 +431,8 @@ def cell_html(v, col, st_titles, tag="td", total=False):
     t = v.get("t", "")
     classes, style = [], []
     align = v.get("align", col.get("align", "l"))
+    if v.get("hl"):  # highlighted row (ex. meeting still to create)
+        style.append("background:var(--sable, #EDE6D6)")
     if "pill" in v:
         inner = f'<span class="pill s-{esc(v["pill"])}">{esc(t)}</span>'
     elif "dot" in v:
@@ -408,6 +458,8 @@ def cell_html(v, col, st_titles, tag="td", total=False):
         inner, align = f'<div class="stack">{spans}</div>', "l"
     else:
         inner = rich(t)
+        if v.get("link"):  # clickable cell text (ex. a Notion topic)
+            inner = f'<a href="{esc(v["link"])}" target="_blank" rel="noopener" style="color:inherit">{inner} ↗</a>'
         if v.get("star"):
             inner += ' <span class="prio" title="Priorité de la semaine">★</span>'
         if v.get("muted"):
@@ -432,6 +484,10 @@ def table_html(tab, small=False, style="", legend=None):
     cls = ["t"]
     if small:
         cls.append("small")
+    if tab.get("compact"):  # many rows on one slide: tighter rows
+        cls.append("compact")
+    if tab.get("dense"):  # a full list on one slide (contacts): smaller text
+        cls.append("dense")
     if any("raci" in c for c in flat):
         cls.append("raci")
     if any("heat" in c for c in flat):
@@ -516,13 +572,18 @@ def chart_svg(c, big=True, label="Burn-down en jours"):
     if c.get("trend"):
         o.append(f'<polyline points="{pts(c["trend"])}" fill="none" stroke="#0B0B0B" stroke-width="{1.2 if big else 1.5}" '
                  f'stroke-dasharray="{"2 5" if big else "2 6"}"/>')
+    for sp in c.get("sprints", []):  # sprint boundaries, names along the bottom of the plot
+        o.append(f'<line x1="{num(px(sp["b"]))}" y1="{band}" x2="{num(px(sp["b"]))}" y2="{B}" stroke="#ECE6DD" stroke-width="1"/>')
+        o.append(f'<text x="{num((px(sp["a"]) + px(sp["b"])) / 2)}" y="{B - 6}" text-anchor="middle" font-size="{fs * .85:.1f}" '
+                 f'letter-spacing=".3" fill="#B7A99A">{esc(sp["label"])}</text>')
     for i, v in enumerate(c.get("vlines", [])):
         X = px(v["x"])
         col = hexc(v.get("c", "encre"))
         tcol = hexc("ardoise") if v.get("c") == "sauge" else col
         o.append(f'<line x1="{num(X)}" y1="{band}" x2="{num(X)}" y2="{B}" stroke="{col}" stroke-width="1.2"/>')
-        o.append(f'<text x="{num(X - 4)}" y="{76 + 20 * i}" text-anchor="end" font-size="{fs}" letter-spacing=".3" '
-                 f'fill="{tcol}">{esc(v["label"])}</text>')
+        right = X > L + (R - L) * .8  # near the right edge the label sits left of its line
+        o.append(f'<text x="{num(X - 5 if right else X + 5)}" y="{band + 18 + 18 * (i % 3)}" text-anchor="{"end" if right else "start"}" '
+                 f'font-size="{fs}" letter-spacing=".3" fill="{tcol}">{esc(v["label"])}</text>')
     t = c.get("today")
     if t:
         o.append(f'<line x1="{num(ex)}" y1="{band}" x2="{num(ex)}" y2="{B}" stroke="#7A1F23" stroke-width="1"/>')
@@ -531,19 +592,22 @@ def chart_svg(c, big=True, label="Burn-down en jours"):
         o.append(f'<text x="{num(ex + 8 + (4 if not big else 0))}" y="{num(ty - 6 - (2 if not big else 0))}" '
                  f'font-size="{fs_today}" fill="#7A1F23">{esc(t["label"])}</text>')
     if c.get("end_label") and c.get("trend"):
-        o.append(f'<text x="{R - 5}" y="{num(py(c["trend"][-1][1]) - 8)}" text-anchor="end" font-size="{fs}" '
+        o.append(f'<text x="{R - 5}" y="{band + 18 + 18 * 3}" text-anchor="end" font-size="{fs}" '
                  f'fill="#5E6670">{esc(c["end_label"])}</text>')
     o.append("</svg>")
     return "".join(o)
 
 
 def gantt_svg(g):
-    gx = 270                              # label column, with room between the label and the bars
+    GW = 150 if g.get("grouped") else 0   # phase column on the left (overview)
+    gx = GW + (230 if g.get("grouped") else 270)  # label column, with room between the label and the bars
     gw = 980 - gx
     days = g["days"]
     lanes = g["lanes"]
-    LH = 34 if g.get("dense") else 50     # lane pitch
-    BH = 14 if g.get("dense") else 18     # bar height
+    LH = max(34, min(70, 390 / max(len(lanes), 1)))  # lane pitch: the Gantt fills the slide height
+    BH = 14 if LH < 40 else 18 if LH < 56 else 22    # bar height
+    if g.get("xs"):                                  # whole planning on one slide
+        LH, BH = 13, 7
 
     def px(d):
         return gx + gw * d / days
@@ -574,24 +638,41 @@ def gantt_svg(g):
         o += [f'<line x1="{num(px(k))}" y1="44" x2="{num(px(k))}" y2="{bottom}"/>' for k in sorted(mondays)]
         o.append("</g>")
     o.append("<g>")
-    fs = 12 if g.get("dense") else 13
+    fs = 9.5 if g.get("xs") else 12 if g.get("dense") else 13
     o.append(f'</g><g font-size="{fs}" fill="#1A1A1A" letter-spacing=".3">')
-    o += [f'<text x="0" y="{top + LH * i + LH / 2 + 4}">{esc(ln["n"])}</text>' for i, ln in enumerate(lanes)]
+    if GW:  # one cell per phase, spanning its lines
+        i, k = 0, 0
+        while i < len(lanes):
+            j = i
+            while j + 1 < len(lanes) and lanes[j + 1].get("grp") == lanes[i].get("grp"):
+                j += 1
+            n = j - i + 1
+            o.append(f'<rect x="0" y="{top + LH * i + 1}" width="{GW - 10}" height="{LH * n - 2}" fill="{"#EFE8DD" if k % 2 == 0 else "#F6F1EA"}"/>'
+                     f'<text x="8" y="{top + LH * i + LH * n / 2 + 4}" font-weight="600" font-size="11">{esc(lanes[i].get("grp", ""))}</text>')
+            i, k = j + 1, k + 1
+    for i, ln in enumerate(lanes):
+        at = f' {_envattr({"e": ln["e"], "t": ln.get("t0") or ln["n"], "dt": ln.get("dt0", "")})}' if ln.get("e") else ""
+        o.append(f'<text x="{GW}" y="{top + LH * i + LH / 2 + (3.5 if g.get("xs") else 4)}"{at}>{esc(ln["n"])}</text>')
     o.append('</g><g stroke="#ECE6DD">')
-    o += [f'<line x1="0" y1="{top + LH * (i + 1)}" x2="980" y2="{top + LH * (i + 1)}"/>' for i in range(len(lanes) - 1)]
+    o += [f'<line x1="{GW}" y1="{top + LH * (i + 1)}" x2="980" y2="{top + LH * (i + 1)}"/>' for i in range(len(lanes) - 1)]
     o.append("</g>")
     for i, ln in enumerate(lanes):
         y = top + LH * i + (LH - BH) / 2
+        if ln.get("header"):
+            continue
         if "segs" in ln or "ms" in ln or "note" in ln:  # detailed lane: segments, point milestones, a note
             for sg in ln.get("segs", []):
+                tip = (f' {_envattr(sg)}' if sg.get("e") else "", "" if sg.get("e") else f'<title>{esc(sg.get("t", ""))}</title>')
                 o.append(f'<rect x="{num(px(sg["a"]))}" y="{num(y)}" width="{num(max(px(sg["b"]) - px(sg["a"]), 2))}" height="{BH}" '
-                         f'fill="{hexc(sg.get("c", "taupe"))}"><title>{esc(sg.get("t", ""))}</title></rect>')
-            for d in ln.get("ms", []):
-                c = y + BH / 2
-                o.append(f'<rect x="{num(px(d) - 5)}" y="{num(c - 5)}" width="10" height="10" transform="rotate(45 {num(px(d))} {num(c)})" fill="#1A1A1A"/>')
+                         f'fill="{hexc(sg.get("c", "taupe"))}"{tip[0]}>{tip[1]}</rect>')
+            for m in ln.get("msi") or [{"d": d} for d in ln.get("ms", [])]:
+                d = m["d"]
+                c, r = y + BH / 2, (3.5 if g.get("xs") else 5)
+                at = f' {_envattr(m)}' if m.get("e") else ""
+                o.append(f'<rect x="{num(px(d) - r)}" y="{num(c - r)}" width="{2 * r}" height="{2 * r}" transform="rotate(45 {num(px(d))} {num(c)})" fill="#1A1A1A"{at}/>')
             if ln.get("note"):
                 nx = min(px(ln["note"]["d"]), 980 - len(ln["note"]["t"]) * 5.6)
-                o.append(f'<text x="{num(nx)}" y="{num(y + BH / 2 + 4)}" font-size="11" font-style="italic" '
+                o.append(f'<text x="{num(nx)}" y="{num(y + BH / 2 + 4)}" font-size="{9 if g.get("xs") else 11}" font-style="italic" '
                          f'fill="#7A1F23">{esc(ln["note"]["t"])}</text>')
             continue
         a, b, done = px(ln["a"]), px(ln["b"]), px(ln.get("done", ln["a"]))
@@ -608,8 +689,9 @@ def gantt_svg(g):
         X = px(m["d"])
         col = hexc(m.get("c", "encre"))
         lab = m["label"]
+        at = f' {_envattr(m)}' if m.get("e") else ""
         o.append(f'<rect x="{num(X - 5)}" y="{bottom + 5}" width="10" height="10" transform="rotate(45 {num(X)} {bottom + 10})" '
-                 f'fill="{col}"/>')
+                 f'fill="{col}"{at}/>')
         half = len(lab) * 3.6                 # centred under the diamond, kept inside the canvas
         cx = min(max(X, half), 1000 - half)
         o.append(f'<text x="{num(cx)}" y="{bottom + 28}" text-anchor="middle" font-size="11" letter-spacing=".3" '
@@ -619,11 +701,11 @@ def gantt_svg(g):
 
 
 def milestones_svg(sl):
-    o = ['<svg viewBox="0 0 1000 220" style="width:100%;margin-top:5cqw" aria-label="Frise des jalons">',
+    o = ['<svg viewBox="0 0 1000 210" style="width:100%;margin-top:5cqw" aria-label="Frise des jalons">',
          '<line x1="20" y1="100" x2="980" y2="100" stroke="#1A1A1A" stroke-width="1"/>',
          f'<rect x="20" y="94" width="{num(960 * sl.get("elapsed", 0))}" height="12" fill="#1A1A1A"/>',
          '<g font-weight="300">']
-    for it in sl["items"]:
+    for i, it in enumerate(sl["items"]):
         X = 20 + 960 * it["p"]
         col = hexc(it.get("c", "encre"))
         end = it["p"] > .9
@@ -635,8 +717,12 @@ def milestones_svg(sl):
             mark = (f'<rect x="{num(X - s / 2)}" y="{100 - s / 2}" width="{s}" height="{s}" '
                     f'transform="rotate(45 {num(X)} 100)" fill="{col}"/>')
         tx = 980 if end else X  # last milestone: labels end at the line end, clear of their neighbour
-        o.append(f'<g>{mark}<text x="{num(tx)}" y="70" text-anchor="{anchor}" font-size="13" letter-spacing=".3" '
-                 f'fill="#8A8580">{esc(it["top"])}</text><text x="{num(tx)}" y="150" text-anchor="{anchor}" '
+        lv = i % 2               # alternate two label levels so neighbouring labels never overlap
+        ty, dy = (70, 150) if lv == 0 else (36, 186)
+        lead = (f'<line x1="{num(X)}" y1="{ty + 6}" x2="{num(X)}" y2="88" stroke="#D9D3CA"/>'
+                f'<line x1="{num(X)}" y1="112" x2="{num(X)}" y2="{dy - 20}" stroke="#D9D3CA"/>') if lv else ""
+        o.append(f'<g>{lead}{mark}<text x="{num(tx)}" y="{ty}" text-anchor="{anchor}" font-size="15" letter-spacing=".3" '
+                 f'fill="#5a5550">{esc(it["top"])}</text><text x="{num(tx)}" y="{dy}" text-anchor="{anchor}" '
                  f'font-size="18" fill="#1A1A1A">{esc(it["date"])}</text></g>')
     o.append("</g></svg>")
     return "".join(o)
@@ -736,7 +822,7 @@ def k_progress(sl, ctx):
             val = f'{esc(a)}<small style="font-size:.55em;color:var(--gris)"> /{esc(z)}</small>'
         else:
             val = esc(v)
-        mark = "" if b.get("time") else f'<span class="mark" style="left:{pct(sl["expected"])}"></span>'
+        mark = "" if b.get("time") else f'<span class="mark" style="left:{pct(b.get("exp", sl["expected"]))}"></span>'
         rows.append(f'<div class="row"><span class="lbl">{esc(b["l"])}</span><span class="track">'
                     f'<span class="fill" style="width:{pct(b["p"])};background:{cssc(b.get("c", "encre"))}"></span>{mark}</span>'
                     f'<span class="val">{val}</span></div>')
@@ -746,7 +832,51 @@ def k_progress(sl, ctx):
     return ('<div class="grid" style="grid-template-columns: 1fr 1.5fr; align-items: center; margin-top: 3cqw;"><div>'
             f'<div class="kpi">{esc(sl["kpi"])}<sup>{esc(sl.get("unit", ""))}</sup></div>'
             f'<p class="lead" style="margin-top:1.8cqw">{rich(sl.get("lead", ""))}</p></div>'
-            f'<div class="bars">{"".join(rows)}</div></div>')
+            f'<div class="bars">{"".join(rows)}</div></div>' + (strip_html(sl["timeline"]) if sl.get("timeline") else "")
+            + (jira_html(sl["jira"]) if sl.get("jira") else ""))
+
+
+JIRA_COL = {"new": "filet", "ready": "taupe", "dev": "ardoise", "review": "or", "done": "sauge"}
+
+
+def jira_html(J):
+    """Blocks of the Jira project summary (same data and look as the PPTX): status, priority, epics."""
+    h = lambda t: f'<div style="font:400 .8cqw var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--gris);margin-bottom:.6cqw">{esc(t)}</div>'  # noqa: E731
+    tot = max(1, sum(g["n"] for g in J["status"]))
+    seg = "".join(f'<span style="display:inline-block;height:1.2cqw;width:{100 * g["n"] / tot:.2f}%;background:{cssc(JIRA_COL[g["g"]])}"></span>'
+                  for g in J["status"] if g["n"])
+    leg = "".join(f'<span style="flex:1;font:300 .85cqw var(--sans)"><i style="display:inline-block;width:.6cqw;height:.6cqw;margin-right:.3cqw;'
+                  f'background:{cssc(JIRA_COL[g["g"]])}"></i><b style="font-weight:500">{g["n"]}</b> {esc(g["l"])}</span>' for g in J["status"])
+    line = lambda b, t: f'<div style="font:300 .85cqw var(--sans);margin:.15cqw 0"><b style="font-weight:500">{esc(b)}</b> {esc(t)}</div>'  # noqa: E731
+    prio = "".join(line(p["n"], p["l"]) for p in J["prio"])
+    eps = "".join(line(f'{e["d"]}/{e["t"]}', e["l"]) for e in J["epics"])
+    prio = "&nbsp;&nbsp;&nbsp;".join(f'<b style="font-weight:500">{p["n"]}</b> {esc(p["l"])}' for p in J["prio"])
+    return ('<div style="display:grid;grid-template-columns:40fr 48fr;gap:4cqw;margin-top:1.2cqw">'
+            f'<div>{h(J["heads"][0])}<div style="display:flex">{seg}</div>'
+            f'<div style="display:flex;margin-top:.6cqw">{leg}</div>'
+            f'<div style="font:300 .85cqw var(--sans);margin-top:.6cqw"><span style="color:var(--gris)">{esc(J["heads"][1])}</span>&nbsp;&nbsp;&nbsp;{prio}</div></div>'
+            f'<div>{h(J["heads"][2])}<div style="columns:2">{eps}</div></div></div>')
+
+
+def strip_html(tl):
+    """Milestones strip under the progress bars (same data and look as the PPTX)."""
+    pc = lambda f: f"{100 * f:.2f}%"  # noqa: E731
+    o = ['<div style="position:relative;height:11cqw;margin-top:3cqw">']
+    for sp in tl.get("sprints", []):
+        o.append(f'<span style="position:absolute;left:{pc(sp["a"])};width:{pc(sp["b"] - sp["a"])};top:0;text-align:center;'
+                 f'font:300 .8cqw var(--sans);color:var(--gris);border-left:1px solid var(--filet)">{esc(sp["label"])}</span>')
+    o.append('<span style="position:absolute;left:0;right:0;top:5.6cqw;border-top:1px solid var(--filet)"></span>')
+    if tl.get("today") is not None:
+        o.append(f'<span style="position:absolute;left:{pc(tl["today"])};top:1.6cqw;height:8.4cqw;border-left:1.5px solid {cssc("or")}"></span>')
+    for i, it in enumerate(tl["items"]):
+        col = cssc("bordeaux" if it["golive"] else "encre")
+        top = "2.6cqw" if i % 2 == 0 else "6.6cqw"
+        o.append(f'<span style="position:absolute;left:calc({pc(it["x"])} - .45cqw);top:5.15cqw;width:.9cqw;height:.9cqw;'
+                 f'background:{col};transform:rotate(45deg)"></span>'
+                 + (f'<span style="position:absolute;right:calc({pc(1 - it["x"])} - .4cqw);top:{top};white-space:nowrap;'
+                    if it["x"] > .85 else f'<span style="position:absolute;left:calc({pc(it["x"])} - .4cqw);top:{top};white-space:nowrap;')
+                 + f'font:300 .9cqw var(--sans);color:{col}"><b style="font-weight:500">{esc(it["date"])}</b> {esc(it["label"])}</span>')
+    return "".join(o) + "</div>"
 
 
 def k_burndown(sl, ctx):
@@ -764,11 +894,88 @@ def k_sprint(sl, ctx):
 
 
 def k_gantt(sl, ctx):
-    return f'<div class="grow" style="margin-top:1.6cqw">{gantt_svg(sl["gantt"])}</div>'
+    pick = lambda d: {k: (v.get(LANG) or v.get("en") or v) for k, v in (d or {}).items()}  # noqa: E731
+    envs = pick(sl["gantt"].get("envs"))
+    blob = {"envs": envs, "infos": pick(sl["gantt"].get("infos")), "titles": pick(sl["gantt"].get("titles"))}
+    data = (f'<script type="application/json" class="env-data">{json.dumps(blob, ensure_ascii=False).replace("</", "<\\/")}</script>'
+            if envs else "")
+    return f'<div class="grow" style="margin-top:1.6cqw">{gantt_svg(sl["gantt"])}</div>{data}'
+
+
+def _envattr(it):
+    """Hover card hook on a Gantt mark: environment key, activity label and dates."""
+    return f'data-env="{esc(it["e"])}" data-t="{esc(it.get("t", ""))}" data-dt="{esc(it.get("dt", ""))}"'
+
+
+ENV_TIP = r"""<div id="env-tip" hidden></div>
+<style>
+[data-env]{cursor:pointer}[data-env]:hover{opacity:.7}
+#env-tip{position:fixed;z-index:50;top:0;right:0;bottom:0;width:600px;max-width:100vw;overflow:auto;background:#FBF8F3;
+ border-left:1px solid #1A1A1A;box-shadow:-12px 0 40px rgba(0,0,0,.25);color:#1A1A1A;font-size:14px;line-height:1.55}
+#env-tip .h{background:#1A1A1A;color:#FBF8F3;padding:18px 52px 18px 24px;position:sticky;top:0;z-index:1}
+#env-tip .h small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+#env-tip .h b{display:block;font-size:19px;font-weight:600;line-height:1.3;margin:4px 0 10px}
+#env-tip .chips span{display:inline-block;font-size:12.5px;padding:3px 10px;border:1px solid rgba(251,248,243,.45);border-radius:20px;margin:0 6px 4px 0}
+#env-tip .chips span.d{background:#FBF8F3;color:#1A1A1A;border-color:#FBF8F3;font-weight:600}
+#env-tip .x{position:absolute;right:16px;top:14px;background:none;border:0;color:#FBF8F3;font-size:26px;cursor:pointer;line-height:1}
+#env-tip .s{padding:16px 24px 18px;border-bottom:1px solid #E3DCD1}#env-tip .s:last-child{border-bottom:0}
+#env-tip .k{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:#7A1F23;margin:0 0 10px;font-weight:700}
+#env-tip dl{display:grid;grid-template-columns:150px 1fr;gap:8px 16px;margin:0}
+#env-tip dt{color:#6B6560;font-weight:600}#env-tip dd{margin:0}
+#env-tip ul{margin:8px 0 0;padding-left:18px}#env-tip li{margin:3px 0}
+#env-tip .env{font-size:17px;font-weight:600;margin-bottom:12px}
+#env-tip .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#env-tip .tiles div{background:#F1ECE4;padding:8px 12px}#env-tip .tiles small{display:block;font-size:11px;color:#6B6560;text-transform:uppercase;letter-spacing:.06em}
+#env-tip .all{background:#F1ECE4;padding:8px 12px;margin-bottom:10px}
+#env-tip table{border-collapse:collapse;width:100%;font-size:13.5px}
+#env-tip th{text-align:left;font-weight:600;font-size:11.5px;color:#6B6560;padding:4px 10px 4px 0;border-bottom:1px solid #1A1A1A}
+#env-tip td{border-top:1px solid #E3DCD1;padding:7px 10px 7px 0;vertical-align:top}#env-tip td:first-child{font-weight:600;white-space:nowrap}
+#env-tip .sys{border:1px solid #E3DCD1;background:#fff;padding:10px 14px;margin-bottom:10px}
+#env-tip .sys .t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#env-tip .sys .t b{font-size:15px}#env-tip .sys .t em{font-style:normal;color:#6B6560;font-size:13px}
+#env-tip .sys ul{margin-top:6px}
+#env-tip .warnbox{background:#F3E1DC;color:#5E171A;padding:6px 10px;margin-top:8px;font-size:13px}
+#env-tip i{font-style:normal;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap}
+#env-tip i.ok{background:#E3EDE2;color:#2F5D3A}#env-tip i.warn{background:#F3E1DC;color:#7A1F23}#env-tip i.tbc{background:#ECE6DD;color:#6B6560}
+#env-tip .sum{font-size:12.5px;color:#6B6560;margin:-4px 0 10px}
+</style>
+<script>
+(function(){var E={},I={},T={};document.querySelectorAll('script.env-data').forEach(function(s){var d=JSON.parse(s.textContent);Object.assign(E,d.envs||{});Object.assign(I,d.infos||{});Object.assign(T,d.titles||{})});
+var tip=document.getElementById('env-tip'),fr=document.documentElement.lang==='fr';
+var L=fr?{act:'Activité',brief:'En bref',env:'Où ça se passe',kn:'Nom client',sn:'Nom Salesforce',pl:'Place dans SFCC',alt:'Plan B',hs:'Par maison',hm:'Maison',hsf:'Partie SFCC',hf:'Front',hu:'URL',all:'Toutes les maisons',sy:'Systèmes branchés',ok:'Confirmé',warn:'À suivre',tbc:'À confirmer',close:'Fermer',nodate:'Dates : voir le planning'}
+:{act:'Activity',brief:'In short',env:'Where it happens',kn:'Client name',sn:'Salesforce name',pl:'Place in SFCC',alt:'Plan B',hs:'Per House',hm:'House',hsf:'SFCC part',hf:'Front',hu:'URL',all:'All Houses',sy:'Connected systems',ok:'Confirmed',warn:'Watch',tbc:'To confirm',close:'Close',nodate:'Dates: see the planning'};
+function x(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function kv(a){var dl=[],li=[];(a||[]).forEach(function(t){var m=/^([^:]{2,32}?) ?: (.*)$/.exec(t);if(m)var v=m[2].trim();dl.push('<dt>'+x(m[1].trim())+'</dt><dd>'+x(v.charAt(0).toUpperCase()+v.slice(1))+'</dd>');else li.push('<li>'+x(t)+'</li>')});
+ return(dl.length?'<dl>'+dl.join('')+'</dl>':'')+(li.length?'<ul>'+li.join('')+'</ul>':'')}
+function sent(t){var w=[],r=[];String(t||'').split(/(?=\b(?:Risque|Risk|Attention|Warning) ?:)/).forEach(function(p,i){p=p.trim();if(!p)return;
+ if(/^(Risque|Risk|Attention|Warning) ?:/.test(p))w.push(p);else p.split(/(?<=[.;])\s+(?=[A-ZÀ-Ý(])/).forEach(function(q){q=q.trim().replace(/[.;]$/,'');if(q)r.push(q)})});
+ return(r.length?'<ul>'+r.map(function(q){return'<li>'+x(q)+'</li>'}).join('')+'</ul>':'')+w.map(function(q){return'<div class="warnbox">'+x(q)+'</div>'}).join('')}
+function card(n){var e=E[n.dataset.env],t=n.dataset.t,tt=(T[t]||t),h='<div class="h"><small>'+L.act+'</small><b>'+x(tt)+'</b><div class="chips">'+
+ (n.dataset.dt?'<span class="d">'+x(n.dataset.dt)+'</span>':'<span>'+L.nodate+'</span>')+'<span>'+x(e.title)+'</span></div><button class="x" aria-label="'+L.close+'">&times;</button></div>';
+ if(I[t])h+='<div class="s"><div class="k">'+L.brief+'</div>'+kv(I[t])+'</div>';
+ h+='<div class="s"><div class="k">'+L.env+'</div><div class="env">'+x(e.title)+'</div><div class="tiles">'+[[L.kn,e.kering],[L.sn,e.salesforce],[L.pl,e.place],[L.alt,e.alt]].filter(function(r){return r[1]}).map(function(r){return'<div><small>'+x(r[0])+'</small>'+x(r[1])+'</div>'}).join('')+'</div>'+(e.summary&&e.summary.length?'<ul>'+e.summary.map(function(q){return'<li>'+x(q)+'</li>'}).join('')+'</ul>':'')+'</div>';
+ var hs=e.houses||[],same=hs.length&&hs.every(function(r){return r[1]===hs[0][1]});
+ h+='<div class="s"><div class="k">'+L.hs+'</div>'+(same?'<div class="all"><b>'+L.hsf+' :</b> '+x(hs[0][1])+' ('+L.all.toLowerCase()+')</div>':'')+'<table><tr><th>'+L.hm+'</th>'+(same?'':'<th>'+L.hsf+'</th>')+'<th>'+L.hf+'</th><th>'+L.hu+'</th></tr>'+hs.map(function(r){return'<tr><td>'+x(r[0])+'</td>'+(same?'':'<td>'+x(r[1])+'</td>')+'<td>'+x(r[2])+'</td><td>'+x(r[3])+'</td></tr>'}).join('')+'</table></div>';
+ var sy=e.systems||[],cnt={};sy.forEach(function(r){cnt[r[3]]=(cnt[r[3]]||0)+1});
+ h+='<div class="s"><div class="k">'+L.sy+'</div><div class="sum">'+['ok','warn','tbc'].filter(function(k){return cnt[k]}).map(function(k){return cnt[k]+' '+L[k].toLowerCase()}).join(' - ')+'</div>'+sy.map(function(r){return'<div class="sys"><div class="t"><i class="'+r[3]+'">'+L[r[3]]+'</i><b>'+x(r[0])+'</b><em>'+x(r[1])+'</em></div>'+sent(r[2])+'</div>'}).join('')+'</div>';
+ return h}
+document.addEventListener('click',function(ev){var n=ev.target.closest&&ev.target.closest('[data-env]');
+ if(n&&E[n.dataset.env]){tip.innerHTML=card(n);tip.hidden=false;tip.scrollTop=0;return}
+ if(ev.target.closest&&ev.target.closest('.x')||!(ev.target.closest&&ev.target.closest('#env-tip')))tip.hidden=true});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape')tip.hidden=true});
+})();
+</script>
+"""
 
 
 def k_milestones(sl, ctx):
-    return milestones_svg(sl)
+    """The timeline, then an optional key under it: "notes" = [{"b": "11/12 - Checkpoint, 3 zones", "t": "what is checked"}]."""
+    notes = ""
+    if sl.get("notes"):
+        lis = "".join(f'<li><b>{rich(n["b"])}</b>{(" : " if LANG == "fr" else ": ") + rich(n["t"]) if n.get("t") else ""}</li>'
+                      for n in sl["notes"])
+        notes = f'<ul class="msnotes">{lis}</ul>'
+    return milestones_svg(sl) + notes
 
 
 def k_meteo(sl, ctx):
@@ -798,6 +1005,19 @@ def k_matrix(sl, ctx):
     for it in sl.get("top", []):
         items.append(f'<li><span class="id">{esc(it["id"])}</span><span class="lb">{rich(it["t"])}<small>{rich(it.get("lev", ""))}</small>'
                      f'</span><span class="pill {esc(it["lvl"])}">{esc(it["lt"])}</span></li>')
+    if sl.get("matrix_only"):  # the matrix alone, full width, on the 3 x 3 scale of the register (Low / Medium / High)
+        lv = [_t("Élevée"), _t("Moyenne"), _t("Faible")]
+        im = [_t("Faible"), _t("Moyen"), _t("Élevé")]
+        cl = [[sl["grid"][r][c] for c in range(3)] for r in range(1, 4)]
+        g = ['<div class="m3">', f'<div class="ax ay">{_t("Probabilité")}</div>']
+        for r in range(3):
+            g.append(f'<div class="lab">{esc(lv[r])}</div>')
+            for c in range(3):
+                chips = "".join(f'<span class="chip">{esc(i)}</span>' for i in sl.get("chips", {}).get(f"{r + 1},{c}", []))
+                g.append(f'<div class="cell {esc(cl[r][c])}">{chips}</div>')
+        g.append('<div></div><div></div>' + "".join(f'<div class="lab">{esc(x)}</div>' for x in im))
+        g.append(f'<div></div><div></div><div class="ax" style="grid-column:3/6">{_t("Impact")}</div></div>')
+        return "".join(g)
     return ('<div class="grid" style="grid-template-columns: 1fr 1.15fr; align-items: start;">'
             f'<div class="matrix">{"".join(cells)}</div><ol class="toplist">{"".join(items)}</ol></div>')
 
@@ -874,9 +1094,10 @@ def chrome(sl, deck, page, dark, logos):
     project = sl.get("project") or deck.get("project", "")
     src = ""
     if sl.get("src"):
-        src = (f'<a class="src" href="{esc(src_href(sl["src"]))}" title="Ouvrir la source">'
+        src = (f'<a class="src" href="{esc(sl.get("src_url") or src_href(sl["src"]))}" target="_blank" rel="noopener" title="Ouvrir la source">'
                f'{_t("Source")} · {esc(sl["src"])} ↗</a>')
-    o.append(f'<div class="foot"><span>{esc(project)} · {esc(sl.get("section", ""))}</span>{src}<span>{page:02d}</span></div>')
+    left = project if deck.get("footer_section") is False else f'{project} · {sl.get("section", "")}'
+    o.append(f'<div class="foot"><span>{esc(left)}</span>{src}<span>{page:02d}</span></div>')
     return "".join(o)
 
 
@@ -896,7 +1117,8 @@ def section_html(sl, deck, page, logos, sid):
 
 
 def content_html(sl, deck, page, logos, sid, body, fit=False):
-    head = (f'<div class="eyebrow">{esc(sl.get("eyebrow", ""))}</div><h2 class="title">{esc(sl.get("title", ""))}</h2>'
+    head = ((f'<div class="eyebrow">{esc(sl["eyebrow"])}</div>' if sl.get("eyebrow") else "")
+            + f'<h2 class="title">{esc(sl.get("title", ""))}</h2>'
             + (f'<p class="cap">{rich(sl["cap"])}</p>' if sl.get("cap") else ""))
     cls = "slide content fit" if fit else "slide content"
     return (f'<section id="{esc(sid)}" class="{cls}">' + chrome(sl, deck, page, False, logos)
@@ -914,7 +1136,7 @@ def _onepager_mod():
 def onepager_html(sl, mission_dir: Path, sid):
     data = json.loads((mission_dir / sl.get("planning", "planning.json")).read_text(encoding="utf-8"))
     return (f'<section id="{esc(sid)}" class="slide" style="background:#fff">'
-            + _onepager_mod().svg(data) + "</section>")
+            + _onepager_mod().svg(_onepager_mod().view(data, sl)) + "</section>")
 
 
 def agenda_html(deck, page, logos):
@@ -926,9 +1148,11 @@ def agenda_html(deck, page, logos):
         h = f'<a href="#{esc(anchor)}">{nn}{esc(title)}</a>' if anchor else f"{nn}{esc(title)}"
         lis = "".join(f'<li><a href="#{esc(i)}">{esc(t)}</a></li>' for i, t in items)
         blocks.append(f"<div><h3>{h}</h3><ul>{lis}</ul></div>")
-    sl = {"kind": "agenda", "section": _t("Sommaire"), "eyebrow": _t("Dossier projet · Sommaire"), "title": _t("Sommaire")}
-    dense = sum(len(g[3]) for g in groups) > 28   # long deck: a slightly smaller agenda so it fits
-    body = (f'<nav class="agenda" style="grid-template-columns: repeat({ncol}, 1fr);{" zoom:.9;" if dense else ""}">'
+    sl = {"kind": "agenda", "section": _t("Sommaire"), "eyebrow": deck.get("agenda_eyebrow", _t("Dossier projet · Sommaire")),
+          "title": _t("Sommaire")}
+    n_items = sum(len(g[3]) for g in groups)      # long deck: a smaller agenda so it fits on one slide
+    zoom = 1 if n_items <= 28 else .9 if n_items <= 36 else .8 if n_items <= 44 else .72
+    body = (f'<nav class="agenda" style="grid-template-columns: repeat({ncol}, 1fr);{f" zoom:{zoom};" if zoom < 1 else ""}">'
             f'{"".join(blocks)}</nav>')
     return content_html(sl, deck, page, logos, "sommaire", body)
 
@@ -1007,10 +1231,10 @@ def build(deck: dict, mission_dir: Path, logos: dict) -> str:
             ctx = {"mission_dir": Path(mission_dir), "uid": f"d{n}"}
             slides.append(content_html(sl, deck, page, logos, sid, fn(sl, ctx), fit=k in FIT))
     title = f"{deck.get('project', '')} · {_t('Dossier projet')}"
-    return ("<!doctype html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n"
+    return ("<!doctype html>\n<html lang=\"" + LANG + "\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}</style>\n{font_css(deck.get('fonts'), mission_dir)}</head>\n<body>\n"
-            + "\n\n".join(slides) + "\n</body>\n</html>\n")
+            f"<title>{esc(title)}</title>\n<style>{CHARTER_CSS}{EXTRA_CSS}{READABLE_CSS if deck.get('readable') else ''}</style>\n{font_css(deck.get('fonts'), mission_dir)}</head>\n<body>\n"
+            + "\n\n".join(slides) + ("\n" + ENV_TIP if any("env-data" in x for x in slides) else "") + "\n</body>\n</html>\n")
 
 
 def render_html(deck: dict, mission_dir: Path, out_dir: Path) -> Path:

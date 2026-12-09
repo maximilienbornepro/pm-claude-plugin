@@ -214,8 +214,8 @@ def sync_chart(gf, c, shapes, report):
             v["label"] = frame_text(lab, bold_markup=False) or v["label"]
     for i, t in enumerate(c.get("xticks", [])):
         sh = shapes.get(f"dx:xtick:{i}")
-        if sh is not None:
-            t[1] = frame_text(sh, bold_markup=False) or t[1]
+        if sh is not None:  # ticks computed on the fly (burndown) are tuples: replace, never assign in place
+            c["xticks"][i] = [t[0], frame_text(sh, bold_markup=False) or t[1], *t[2:]]
     for name, k_ in (("dx:today_label", None), ("dx:elapsed_label", "elapsed_label"), ("dx:remain_label", "remain_label"), ("dx:end_label", "end_label")):
         sh = shapes.get(name)
         if sh is not None and k_:
@@ -434,8 +434,10 @@ def sync_slide(sl, shapes, sid, report):
                 lab[2] = v
 
 
-def sync(deck, pptx_path):
-    """Return (new deck, report lines). The input deck is not modified."""
+def sync(deck, pptx_path, partial=False):
+    """Return (new deck, report lines). The input deck is not modified.
+    partial=True: the PowerPoint is an export of a few slides (--only), so the slides it does not hold are
+    neither removed nor reordered."""
     deck = copy.deepcopy(deck)
     prs = Presentation(str(pptx_path))
     ids = R.slide_ids(deck)
@@ -451,6 +453,8 @@ def sync(deck, pptx_path):
             continue
         sync_slide(by_id[sid], shapes, sid, report)
         seen.add(sid); order.append(sid)
+    if partial:
+        return deck, report
     removed = [sid for sid in ids if sid not in seen]
     for sid in removed:
         report.append(f"slide « {by_id[sid].get('title', sid)} » supprimée dans le PowerPoint : retirée de dossier.json")

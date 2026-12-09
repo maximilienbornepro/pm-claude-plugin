@@ -45,6 +45,7 @@ Dans l'app (section **Scheduled**), chaque tâche porte **à la fois** :
 | `draft-followups` | manuel | - | `.eml` locaux + fenêtre de rédaction Outlook (`mailto:`, nouveau fil) ou réponse dans le fil (presse-papiers / Outlook web) ; messages Slack internes rendus à copier ; **rien n'est envoyé ni posté** | form | `brouillons-relances` |
 | `morning-digest` | cron (ex. 9h30) | - | **un seul** canal Slack privé dédié (récap du matin) + fichier d'état ; lecture seule partout ailleurs | none | - |
 | `omi-sync` | cron `*/5 * * * *` (transverse, hors mission) | `omi-sync` | 2 bases Notion **perso** (pro « Notes de réunion » + perso), pages Omi classées et fusionnées ; `--unlock` à la demande seulement | none | - |
+| `teams-watch` | cron `*/10 * * * *` (mission) | - | base de suivi Notion (Contexte, actions, colonne), état local ; jamais rien dans Teams | none | - |
 
 `chains` ne référence que des générateurs du framework par leur **nom canonique**
 (`python3 framework/pm.py list`) ou une autre routine. L'horaire est dans le frontmatter `meta.schedule`

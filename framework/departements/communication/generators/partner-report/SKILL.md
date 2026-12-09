@@ -17,7 +17,10 @@ situations, prochaines etapes, jalons) vient d'un JSON produit par Claude depuis
 ## Format (validé)
 
 Objet · intro courte · **un point par sujet** (titre en gras, situation en une ligne, **une seule**
-prochaine etape avec le **jalon en gras**) · conclusion · signature. Un sujet clos : « Next step: none,
+prochaine etape avec le **jalon en gras**) · conclusion · signature.
+
+- Le libellé **« Prochaine étape : »** (**« Next step: »**) est toujours en gras, y compris dans la conclusion (« **Prochaine étape de mon côté :** »). Le générateur le produit ainsi.
+- Une énumération de trois éléments ou plus dans une situation s'écrit en liste à puces (retour à la ligne, `- élément ;`), jamais entre parenthèses au fil de la phrase. Un sujet clos : « Next step: none,
 this topic is closed. » / « Prochaine étape : aucune, ce point est clos. »
 
 ## Usage
@@ -26,7 +29,8 @@ this topic is closed. » / « Prochaine étape : aucune, ce point est clos. »
 python3 cr_partenaire.py --input call.json [--mission sinbad]
 ```
 
-JSON : `{partner, meeting, date, intro?, closing?, points:[{title, situation, next_step, deadline} | {title, situation, closed:true}]}`.
+JSON : `{partner, meeting, date, intro?, closing?, points:[{title, situation, next_step, deadline} | {title, situation, closed:true} | {title, situation, decision:true}]}`.
+`decision:true` : le point ne porte que l'état de la décision finale (pas de contexte, pas de prochaine étape), par exemple un sujet déjà traité en détail dans un CR dédié et repris dans un CR récapitulatif.
 Config de mission : `profiles/<mission>/cr_partenaire.yml` (langues, intro/closing par langue, signature).
 
 ## Garde-fous
@@ -35,6 +39,8 @@ Config de mission : `profiles/<mission>/cr_partenaire.yml` (langues, intro/closi
   l'envoie. (Voir `framework/NOTIFICATIONS.md` : envoyer un mail notifie -> jamais.)
 - **Ne rien inventer** : une date deduite ou un nom incertain se signalent hors du mail.
 - Un seul « next step » par sujet, le plus proche ; jalon en gras.
+- **Une action de développement reste globale** : « à prendre en compte par l'équipe de développement », jamais le prénom d'un développeur, jamais de PR, de ticket ni de détail d'implémentation ; les lead devs et tech leads peuvent être nommés (voir `REDACTION.md`).
+- **Intro et fin d'un CR de call** : l'intro dit quand et pourquoi le sujet est apparu (quel call ou weekly l'a soulevé, pourquoi il compte, objectif de la réunion). **Jamais de paragraphe « État de la situation » en conclusion** : le CR se termine sur le dernier point, puis la formule de politesse.
 
 ## Ce qu'on met, ce qu'on laisse (regles SINBAD)
 - On met les sujets du call ou il y a une situation a acter ou une action attendue, y compris ceux qu'on clot.

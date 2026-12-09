@@ -14,7 +14,9 @@ La slide est retrouvée par le nom de son titre : `dx:slide:<id>`.
 from __future__ import annotations
 
 import importlib.util
+import datetime as _dt
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -24,6 +26,7 @@ sys.path.insert(0, str(ROOT / "framework" / "lib"))
 import slides as S  # noqa: E402
 from pptx.chart.data import XyChartData  # noqa: E402
 from pptx.enum.chart import XL_CHART_TYPE, XL_TICK_LABEL_POSITION  # noqa: E402
+from pptx.enum.shapes import MSO_SHAPE  # noqa: E402
 from pptx.enum.dml import MSO_LINE_DASH_STYLE  # noqa: E402
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT  # noqa: E402
 from pptx.oxml.ns import qn  # noqa: E402
@@ -34,7 +37,7 @@ X0, XW = 6.0, 88.0
 FOOT_Y = 52.4
 EXT = (".xlsx", ".pptx", ".drawio", ".html", ".md", ".json", ".yml")
 # Shared geometry (pptx_sync inverts it)
-GANTT = dict(gx_off=16.0, gw_off=17.0, lane_h=3.7, lane_h_dense=2.6)
+GANTT = dict(gx_off=16.0, gw_off=17.0, lane_h=3.7, lane_h_dense=2.4)
 CHART_INNER = dict(x=.06, y=.08, w=.92, h=.78)  # plot area inside the chart frame (fractions)
 
 
@@ -66,7 +69,7 @@ def slide_ids(deck):
 def agenda(deck):
     """[(section title, num, [(slide id, title)])] ; content before the first section goes under « Synthèse »."""
     ids = slide_ids(deck)
-    out, cur = [], ["Synthèse", "", []]
+    out, cur = [], ["Summary" if str(deck.get("lang", "")).startswith("en") else "Synthèse", "", []]
     for sid, sl in zip(ids, deck["slides"]):
         if sl["kind"] == "cover":
             continue
@@ -74,8 +77,11 @@ def agenda(deck):
             if cur[2]:
                 out.append(tuple(cur))
             cur = [sl["title"].replace("\n", " "), sl.get("num", ""), []]
-        else:
-            cur[2].append((sid, sl.get("title", "")))
+        elif sl.get("agenda", True):
+            t = sl.get("title", "")
+            t = t.split(" - ", 1)[1] if " - " in t else t   # title without the « Section - » prefix
+            if not cur[2] or cur[2][-1][1] != t:  # one entry for slides that repeat (Scope 1/4, 2/4…)
+                cur[2].append((sid, t))
     if cur[2]:
         out.append(tuple(cur))
     return out
@@ -94,11 +100,12 @@ def chrome(D, s, sl, deck, n, dark):
             iw, ih = Image.open(lg).size
             D.picture(s, lg, 96 - 1.15 * iw / ih, 3.2, h=1.15)
     gray = "6D6862" if dark else "gris"
-    D.text(s, 4, FOOT_Y, 30, 1.2, f"{project} · {sl.get('section', '')}", size=.85, color=gray, caps=True, spacing=3.2, name="dx:foot")
+    left = project if deck.get("footer_section") is False else f"{project} · {sl.get('section', '')}"
+    D.text(s, 4, FOOT_Y, 30, 1.2, left, size=.85, color=gray, caps=True, spacing=3.2, name="dx:foot")
     D.text(s, 86, FOOT_Y, 10, 1.2, f"{n:02d}", size=.85, color=gray, align="r", spacing=.2, name="dx:num")
     if sl.get("src"):
         first = sl["src"].split(" · ")[0].strip()
-        link = first if Path(first).suffix in EXT else None
+        link = sl.get("src_url") or (first if Path(first).suffix in EXT else None)  # src_url: e.g. the Notion page
         D.text(s, 22, FOOT_Y, 56, 1.2, [[(f"{_t('Source')} · {sl['src']} ↗", {"link": link})]], size=.85, color="encre", align="c",
                spacing=1.2, name="dx:src")
 
@@ -143,6 +150,13 @@ def cell_of(v, colspec, size, total=False):
     if "pill" in v:
         fill, fg = S.PILL[v["pill"]]
         runs = [(t, {"caps": True, "spacing": 1.6, "size": size * .76, "color": fg, "font": S.F_REG})]
+    elif "title" in v:  # a title in bold ink, then its description in grey, smaller (one cell, two levels of reading)
+        runs = [(v["title"], {"color": "encre", "font": S.F_REG, "bold": True})]
+        if v.get("sub"):
+            runs.append(("\n" + v["sub"], {"color": "texte", "size": size * .9}))
+    elif "tag" in v:  # status as a coloured dot then the label, no cell fill (lighter than a pill in dense tables)
+        dc = S.PILL[v["tag"]][0] if v["tag"] != "afaire" else S.C["taupe"]
+        runs = [("● ", {"color": dc, "size": size * 1.05}), (t, {"color": "encre", "font": S.F_REG})]
     elif "dot" in v:
         runs = [("● ", {"color": S.LEVEL[v["dot"]], "size": size * 1.1}), (t, {"color": color})]
     elif "raci" in v:
@@ -159,9 +173,14 @@ def cell_of(v, colspec, size, total=False):
     elif "stack" in v:
         overlay = ("stack", v["stack"])
     else:
-        runs = [(p, {"color": color, "bold": b or total}) for p, b in S.runs_of(t)] if t else []
+        runs = [(p, {"color": color, "bold": b or total, **({"link": v["link"]} if v.get("link") else {})})
+                for p, b in S.runs_of(t)] if t else []
         if v.get("star"):
             runs.append(("  ★", {"color": "or"}))
+    if v.get("bg") and not fill:  # tinted cell (ex. the problem of a late action)
+        fill = v["bg"]
+    if v.get("hl") and not fill:  # highlighted row (ex. meeting still to create)
+        fill = S.C["sable"]
     cell = {"runs": runs, "align": v.get("align", align), "fill": fill}
     if total:
         cell["tline"] = ("encre", 1.0); cell["bline"] = None
@@ -173,6 +192,8 @@ def render_table(D, s, tab, y, size=.95, small=False, x=None, w=None, row_lines=
     w = XW if w is None else w
     cols = tab["cols"]
     size = min(size, .88) if small else size
+    if tab.get("dense"):  # a full list on one slide (contacts): smaller text, tight rows
+        size, small = min(size, .7), True
     rows, overlays = [], []
     cur = tab.get("current_col")
     for i, r in enumerate(tab["rows"]):
@@ -193,7 +214,7 @@ def render_table(D, s, tab, y, size=.95, small=False, x=None, w=None, row_lines=
                     c["bline"] = None
     head = not tab.get("nohead")
     gf, tops, heights, lefts, widths = D.table(s, x, y, w, cols, rows, size=size, head=head,
-                                               row_pad=.55 if small else .8, name="dx:table")
+                                               row_pad=.35 if tab.get("dense") else .55 if small else .8, name="dx:table")
     if head:
         for j, c in enumerate(cols):
             cell = gf.table.cell(0, j)
@@ -263,13 +284,77 @@ def k_progress(D, s, sl, y):
         D.rect(s, tx, yy, bw - 15, 1.9, "voile", name=f"dx:track:{i}")
         D.rect(s, tx, yy, max((bw - 15) * b["p"] / 100, .15), 1.9, b["c"], name=f"dx:bar:{i}")
         if not b.get("time"):
-            mx = tx + (bw - 15) * sl["expected"] / 100
+            mx = tx + (bw - 15) * b.get("exp", sl["expected"]) / 100  # per-bar expected mark when given
             D.line(s, mx, yy - .45, mx, yy + 2.35, color="bordeaux", w=1, name=f"dx:expected:{i}")
         D.text(s, tx + bw - 14, yy + .1, 6, 1.6, b.get("v") or f"{b['p']} %", size=1.4, align="r", name=f"dx:pval:{i}")
         yy += 3.6 if not b.get("time") else 5.2
         if b.get("time"):
             D.text(s, tx, yy - 2.4, 40, 1.2, f"Trait bordeaux : avancement attendu à date ({sl['expected']} %)", size=.82, color="gris")
-    return max(yy, y0 + 17)
+    end = max(yy, y0 + 17)
+    if sl.get("timeline"):
+        end = strip(D, s, sl["timeline"], end + 2)
+    if sl.get("jira"):
+        end = jira_band(D, s, sl["jira"], end + 1.2)
+    return end
+
+
+JIRA_COL = {"new": "filet", "ready": "taupe", "dev": "ardoise", "review": "or", "done": "sauge"}
+
+
+def jira_band(D, s, J, y):
+    """Blocks of the Jira project summary under the progress slide: tickets per status (stacked bar + figures),
+    per priority, done / total per epic. Same data as the summary page of the Jira project."""
+    head = lambda x, w, t: D.text(s, x, y, w, 1.3, t, size=.82, caps=True, spacing=2.4, color="gris", name="dx:jira:h")  # noqa: E731
+    # status
+    sx, sw = X0, 40
+    head(sx, sw, J["heads"][0])
+    tot = max(1, sum(g["n"] for g in J["status"]))
+    x = sx
+    for i, g in enumerate(J["status"]):
+        w = sw * g["n"] / tot
+        if w > 0:
+            D.rect(s, x, y + 1.8, w, 1.5, JIRA_COL[g["g"]], name=f"dx:jira:seg:{i}")
+        x += w
+    cw = sw / len(J["status"])
+    for i, g in enumerate(J["status"]):
+        cx = sx + i * cw
+        D.rect(s, cx, y + 4.05, .7, .7, JIRA_COL[g["g"]], name=f"dx:jira:key:{i}")
+        D.text(s, cx + 1, y + 3.7, cw - 1, 1.4, [[(str(g["n"]) + " ", {"bold": True}), (g["l"], {})]], size=.85, name=f"dx:jira:leg:{i}")
+    # priority, one line under the statuses
+    runs = [(J["heads"][1] + "   ", {"color": "gris"})]
+    for p in J["prio"]:
+        runs += [(f'{p["n"]} ', {"bold": True}), (p["l"] + "   ", {})]
+    D.text(s, sx, y + 5.25, sw, 1.3, [runs], size=.85, name="dx:jira:prio")
+    # epics, two columns
+    ex = sx + sw + 4
+    ew = X0 + XW - ex
+    head(ex, ew, J["heads"][2])
+    half = (len(J["epics"]) + 1) // 2
+    colw = ew / 2
+    for i, e in enumerate(J["epics"]):
+        cx, cy = ex + (i // half) * colw, y + 1.7 + (i % half) * 1.3
+        D.text(s, cx, cy, colw - .5, 1.3, [[(f'{e["d"]}/{e["t"]} ', {"bold": True}), (e["l"], {})]], size=.85, name=f"dx:jira:epic:{i}")
+    return y + max(6.6, 1.7 + half * 1.3)
+
+
+def strip(D, s, tl, y):
+    """Milestones strip (planning one-pager look): sprint names, axis, diamonds, « dd/mm Label » above / below."""
+    X = lambda f: X0 + XW * f  # noqa: E731
+    for i, sp in enumerate(tl.get("sprints", [])):
+        D.line(s, X(sp["a"]), y, X(sp["a"]), y + 1.6, color="filet", w=.5, name=f"dx:tl:sep:{i}")
+        D.text(s, X(sp["a"]), y, X(sp["b"]) - X(sp["a"]), 1.4, sp["label"], size=.8, color="gris", align="c", name=f"dx:tl:sprint:{i}")
+    ay = y + 6.2
+    D.line(s, X0, ay, X0 + XW, ay, color="filet", w=.5, name="dx:tl:axis")
+    if tl.get("today") is not None:
+        D.line(s, X(tl["today"]), y + 1.8, X(tl["today"]), ay + 4.6, color="or", w=1, name="dx:tl:today")
+    for i, it in enumerate(tl["items"]):
+        x, col = X(it["x"]), ("bordeaux" if it["golive"] else "encre")
+        D.diamond(s, x, ay, .55, col, name=f"dx:tl:ms:{i}")
+        ty = ay - 3.1 if i % 2 == 0 else ay + 1.1
+        right = it["x"] > .85  # near the right edge: the label ends at the diamond
+        D.text(s, x - 12.5 if right else x - .5, ty, 13, 1.6, [[(it["date"] + " ", {"bold": True, "color": col}), (it["label"], {"color": col})]],
+               size=.9, align="r" if right else "l", name=f"dx:tl:label:{i}")
+    return ay + 4
 
 
 def _no_fill(el, tag):
@@ -345,17 +430,22 @@ def chart(D, s, c, x, y, w, h, big=True):
         D.text(s, px(d) - 2.5, py(y0) + .5, 5, 1.1, lab, size=.72, color="gris", align="c", name=f"dx:xtick:{i}")
     for d, lab in c.get("xdates", []):
         D.text(s, px(d) - 2, py(y0) + 2.0, 4, 1.1, lab, size=.66, color="gris", align="c")
+    for i, sp in enumerate(c.get("sprints", [])):  # sprint boundaries, names along the bottom of the plot
+        D.line(s, px(sp["b"]), py(y1), px(sp["b"]), py(y0), color="voile", w=.6, name=f"dx:sprint:{i}")
+        D.text(s, px(sp["a"]), py(y0) - 1.5, px(sp["b"]) - px(sp["a"]), 1.2, sp["label"], size=.66, color="taupe", align="c",
+               name=f"dx:sprint_label:{i}")
     for i, v in enumerate(c.get("vlines", [])):
         X = px(v["x"])
         D.line(s, X, py(y1), X, py(y0), color=v["c"], w=1.1, name=f"dx:vline:{i}")
-        D.text(s, X - 12.3, py(y1) + 2.2 + 1.6 * i, 12, 1.2, v["label"], size=.72, color=v["c"] if v["c"] != "sauge" else "ardoise",
-               caps=True, spacing=1.6, align="r", name=f"dx:vlabel:{i}")
+        right = X > px(x0) + (px(x1) - px(x0)) * .8  # near the right edge the label sits left of its line
+        D.text(s, X - 18.3 if right else X + .3, py(y1) + .4 + 1.4 * (i % 3), 18, 1.2, v["label"], size=.72, color=v["c"] if v["c"] != "sauge" else "ardoise",
+               caps=True, spacing=1.6, align="r" if right else "l", name=f"dx:vlabel:{i}")
     t = c["today"]
     D.line(s, ex, py(y1), ex, py(y0), color="bordeaux", w=1, name="dx:today")
     D.oval(s, ex, py(t["y"]), .45, "bordeaux", name="dx:today_dot")
     D.text(s, ex + .8, py(t["y"]) - 1.6, 22, 1.3, t["label"], size=.95 if big else 1.0, color="bordeaux", name="dx:today_label")
     if c.get("end_label"):
-        D.text(s, px(x1) - 22, py(c["trend"][-1][1]) - 2, 22, 1.3, c["end_label"], size=.9, color="ardoise", align="r", name="dx:end_label")
+        D.text(s, px(x1) - 30, py(y1) + 5.0, 30, 1.3, c["end_label"], size=.9, color="ardoise", align="r", name="dx:end_label")
 
 
 def k_burndown(D, s, sl, y):
@@ -380,8 +470,17 @@ def gantt_geom(y, days):
 def k_gantt(D, s, sl, y):
     g = sl["gantt"]
     gx, gw, px = gantt_geom(y, g["days"])
-    LH = GANTT["lane_h_dense"] if g.get("dense") else GANTT["lane_h"]
-    BH = 1.2 if g.get("dense") else 1.6
+    GW = 11.0 if g.get("grouped") else 0.0   # phase column on the left (overview)
+    if GW:
+        gx = X0 + GW + GANTT["gx_off"] - 2
+        gw = XW - (gx - X0) - 1
+        px = (lambda d: gx + gw * d / g["days"])
+    n_l = max(len(g["lanes"]), 1)   # lane pitch: the Gantt fills the slide height
+    LH = max(GANTT["lane_h_dense"], min(5.2, (FOOT_Y - y - 9.5) / n_l))
+    BH = 1.2 if LH < 2.8 else 1.6 if LH < 4 else 2.0
+    if g.get("xs"):  # whole planning on one slide
+        LH = (FOOT_Y - y - 8.5) / n_l
+        BH = LH * .5
     n = len(g["lanes"])
     for i, sh in enumerate(g.get("shades", [])):  # holidays band, labelled under the lanes
         a, b = px(max(sh["a"], 0)), px(min(sh["b"], g["days"]))
@@ -402,21 +501,28 @@ def k_gantt(D, s, sl, y):
             D.text(s, px(d), y + 1.4, 4, 1, lab, size=.66, color="gris")
     ly = y + 3.2
     for i, ln in enumerate(g["lanes"]):
-        bt = ly + (LH - BH) / 2 - .3
-        D.text(s, X0, bt - .1, GANTT["gx_off"] - 1.5, BH + .4, ln["n"], size=.75 if g.get("dense") else .85, caps=True,
-               spacing=1.4, name=f"dx:lane_name:{i}")
+        bt = ly + (LH - BH) / 2 - (.1 if g.get("xs") else .3)
+        if GW and (i == 0 or g["lanes"][i - 1].get("grp") != ln.get("grp")):  # phase cell spanning its lines
+            n_g = 1
+            while i + n_g < len(g["lanes"]) and g["lanes"][i + n_g].get("grp") == ln.get("grp"):
+                n_g += 1
+            k_g = len({x.get("grp") for x in g["lanes"][:i]})
+            D.rect(s, X0, ly + .05, GW - .8, LH * n_g - .1, "EFE8DD" if k_g % 2 == 0 else "F6F1EA", name=f"dx:lane_grp:{i}")
+            D.text(s, X0 + .4, ly, GW - 1.2, LH * n_g, ln.get("grp", ""), size=.6, font=S.F_REG, name=f"dx:lane_grp_t:{i}")
+        D.text(s, X0 + GW, bt - .1, GANTT["gx_off"] - 1.5, BH + .4, ln["n"],
+               size=.5 if g.get("xs") else .75 if g.get("dense") else .85, caps=True, spacing=1.4, name=f"dx:lane_name:{i}")
         if "segs" in ln or "ms" in ln or "note" in ln:  # detailed lane (not round-tripped by --sync)
             for j, sg in enumerate(ln.get("segs", [])):
                 D.rect(s, px(sg["a"]), bt, max(px(sg["b"]) - px(sg["a"]), .3), BH, sg.get("c", "taupe"), name=f"dx:seg:{i}:{j}")
             for j, d in enumerate(ln.get("ms", [])):
-                D.diamond(s, px(d), bt + BH / 2, .45, "encre", name=f"dx:lane_ms:{i}:{j}")
+                D.diamond(s, px(d), bt + BH / 2, .3 if g.get("xs") else .45, "encre", name=f"dx:lane_ms:{i}:{j}")
             if ln.get("note"):
-                D.text(s, px(ln["note"]["d"]), bt - .1, 40, BH + .4, ln["note"]["t"], size=.72, color="bordeaux",
+                D.text(s, px(ln["note"]["d"]), bt - .1, 40, BH + .4, ln["note"]["t"], size=.5 if g.get("xs") else .72, color="bordeaux",
                        name=f"dx:lane_note:{i}")
         else:
             D.rect(s, px(ln["a"]), bt, px(ln["b"]) - px(ln["a"]), BH, "sable", name=f"dx:lane:{i}")
             D.rect(s, px(ln["a"]), bt, max(px(ln["done"]) - px(ln["a"]), .1), BH, ln["c"], name=f"dx:done:{i}")
-        D.line(s, X0, ly + LH - .5, X0 + XW, ly + LH - .5, color="voile")
+        D.line(s, X0, ly + LH - (.1 if g.get("xs") else .5), X0 + XW, ly + LH - (.1 if g.get("xs") else .5), color="voile")
         ly += LH
     if 0 <= g["today"]["d"] <= g["days"]:
         t = px(g["today"]["d"])
@@ -441,8 +547,9 @@ def k_milestones(D, s, sl, y):
             D.diamond(s, X, ly, .8, it["c"], name=f"dx:ms:{i}")
         al = "r" if it["p"] > .9 else "c"
         xx = X - 15 if al == "c" else X - 30 + .8
-        D.text(s, xx, ly - 4.2, 30, 1.3, it["top"], size=.85, color="gris", caps=True, spacing=2.6, align=al, name=f"dx:mstop:{i}")
-        D.text(s, xx, ly + 2.2, 30, 1.8, it["date"], size=1.35, align=al, name=f"dx:msdate:{i}")
+        off = 0 if i % 2 == 0 else 3.4   # alternate two label levels so neighbouring labels never overlap
+        D.text(s, xx, ly - 4.2 - off, 30, 1.3, it["top"], size=.85, color="gris", caps=True, spacing=2.6, align=al, name=f"dx:mstop:{i}")
+        D.text(s, xx, ly + 2.2 + off, 30, 1.8, it["date"], size=1.35, align=al, name=f"dx:msdate:{i}")
     return ly + 6
 
 
@@ -613,7 +720,475 @@ def k_archi(D, s, sl, y, mdir):
     return FOOT_Y - 1
 
 
-KINDS = {"table": k_table, "tiles_table": k_tiles_table, "progress": k_progress, "burndown": k_burndown, "sprint": k_sprint,
+def _kpi_tl(D, s, K, top, a_iso, z_iso, rows, bottom_pad=0):
+    """Timeline block: sprints, phase deliveries (diamonds), STG Live deployment, today; then the lines asked:
+    "qa" (progressive QA per phase on Dev test) and "houses" (QA / UAT / bugfix / go-live per House on STG Live).
+    Every line is a light band across the width, its label on the left. Returns the bottom."""
+    import datetime as _dt
+    fr = K["fr"]; d = lambda v: _dt.date.fromisoformat(str(v))  # noqa: E731
+    A, Z = d(a_iso), d(z_iso); TX0, TX1 = 19.0, 94.0
+    span = (Z - A).days
+    X = lambda v: TX0 + (TX1 - TX0) * ((d(v) if isinstance(v, str) else v) - A).days / span  # noqa: E731
+    one = (TX1 - TX0) / span
+    COL = {"QA": "C9A27E", "QA bugfix": "C27A55", "UAT": "7A5C58", "UAT bugfix": "A0461F", "TNR": "9AA0A6"}
+    COLFR = {"QA bugfix": "Bugfix QA", "UAT bugfix": "Bugfix UAT", "TNR": "TNR (code KORE retiré)"}
+    BLUE, RED = "2F5D8A", "B3261E"
+    rt = top + 1.4
+    if "rel" in rows:  # sprint bar with the releases (MEP), the freeze and the defreeze
+        sps = [sp for sp in K["sprints"] if TX0 <= X(sp["a"]) < TX1]
+        for k, sp in enumerate(sps):
+            a, b = max(X(sp["a"]), TX0), min(X(sp["b"]) + one, TX1)
+            D.rect(s, a, rt + 1.3, b - a - .08, 1.2, "5E5752" if k % 2 == 0 else "8A8580")
+            D.text(s, a, rt + 1.3, b - a, 1.2, sp["l"], size=.6, color="blanc", align="c", font=S.F_REG)
+        fz = K.get("freeze")
+        if fz:
+            a, b = max(X(fz["a"]), TX0), min(X(fz["b"]), TX1)
+            D.rect(s, a, rt + 2.6, b - a, .9, "D9C9C0")
+            D.text(s, a, rt + 2.55, b - a, 1, ("Freeze : code KORE sur STG Live, pas de MEP" if fr else "Freeze: KORE code on STG Live, no release"),
+                   size=.56, color="7A1F23", align="c", font=S.F_REG)
+            D.text(s, b + .2, rt + 2.55, 10, 1, "Defreeze" if fr else "Defreeze", size=.56, color="7A1F23", font=S.F_REG)
+        for ri, r in enumerate(K.get("releases", [])):
+            x = X(r["d"])
+            if TX0 <= x <= TX1 + 2:
+                D.line(s, x, rt + 1.1, x, rt + 3.6, RED, 1.2)
+                who = " + ".join(h["name"] for h in K.get("houses", []) if h.get("golive") == r["d"])  # the House going live with it
+                runs = [("MEP " if fr else "Release ", {"color": RED}), (d(r["d"]).strftime("%d/%m"), {"bold": True, "color": RED}),
+                        ("  " + r["l"].replace("TB ", "TB"), {"color": "gris"})]
+                if who:
+                    runs.append(((" : go-live " if fr else ": go-live ") + who, {"bold": True, "color": "encre"}))
+                w_, ly_ = 22, rt - .05 - (ri % 2) * 1.1  # two levels, so that neighbouring releases never overlap
+                D.text(s, x - w_ - .2, ly_, w_, 1.1, [runs], size=.6, align="r", font=S.F_REG)  # the label ends on its line
+                D.line(s, x, ly_ + .55, x, rt + 1.1, RED, .6)
+        D.text(s, X0, rt + 1.35, 12.5, 1.1, "Sprints et MEP" if fr else "Sprints and releases", size=.7, color="gris")
+        top = rt + 3.4
+    my = top + 1.5
+    y = my + 2.6
+    lines = []
+    if "qa" in rows and K.get("qa"):
+        hq = 3.6 + (2.1 if K.get("uat_sessions") else 0)  # a line under the QA bars for the House UAT sessions
+        lines.append(("qa", y, hq)); y += hq
+    if "houses" in rows:
+        hh = 3.2 if K.get("uat_sessions") else 3.9  # tighter House lines when the UAT sessions take a line
+        for h in K["houses"]:
+            lines.append((h, y, hh)); y += hh
+    bottom = y
+    for i, (_, ry, rh) in enumerate(lines):
+        D.rect(s, X0, ry, TX1 - X0, rh - .15, "F1ECE5" if i % 2 == 0 else "F7F4EF", name="dx:kpi:band")
+    for sp in K["sprints"]:
+        a, b = max(X(sp["a"]), TX0), min(X(sp["b"]) + one, TX1)
+        if b <= TX0 or a >= TX1:
+            continue
+        if "rel" not in rows:  # the sprint bar already names them
+            D.text(s, a, top, b - a, 1, sp["l"], size=.6, color="gris", align="c", name="dx:kpi:sprint")
+        D.line(s, a, top + 1.1, a, bottom, "E3DCD4", .4)
+    D.text(s, X0, my + .2, 12.5, 1.1, "Livraison des phases" if fr else "Phase deliveries", size=.7, color="gris")
+    for m in K["ms"]:
+        x = X(m["d"])
+        if TX0 <= x <= TX1:
+            D.rect(s, x - .35, my + .25, .7, .7, "1A1A1A", shape=MSO_SHAPE.DIAMOND)
+            D.text(s, x - 3, my + 1, 6, 1, f'{m["l"]} {d(m["d"]).strftime("%d/%m")}', size=.6, align="c", font=S.F_REG)
+    be = K.get("build_end")
+    if be and TX0 <= X(be) <= TX1 and "houses" not in rows:
+        x = X(be); D.line(s, x, my, x, max(bottom, my + 2.4), RED, .8)
+        D.text(s, x - 12.3, my - .1, 12, 1, (f'Fin du build {d(be).strftime("%d/%m")}' if fr else f'End of build {d(be).strftime("%d/%m")}'),
+               size=.6, color=RED, font=S.F_REG, align="r")
+    if K.get("stg") and TX0 <= X(K["stg"]) <= TX1:
+        x = X(K["stg"]); D.line(s, x, my, x, max(bottom, my + 2.4), BLUE, .8, dash=True)
+        D.text(s, x + .3, my + (1.1 if "houses" not in rows else 0), 16, 1,
+               (f'{d(K["stg"]).strftime("%d/%m")} déploiement STG Live' if fr else f'{d(K["stg"]).strftime("%d/%m")} STG Live deployment'),
+               size=.6, color=BLUE, font=S.F_REG)
+    today = d(K["day"])
+    if A <= today <= Z:
+        xt = X(today); D.line(s, xt, top + 1, xt, max(bottom, my + 2.4), "E8A33D", 1)
+        D.text(s, xt - 4, top - 1.1, 8, .9, "aujourd'hui" if fr else "today", size=.6, color="E8A33D", align="c", font=S.F_REG)
+
+    def label(ry, name, env):
+        D.text(s, X0 + .6, ry + .45, 12.5, 1.3, name, size=.95, font=S.F_REG)
+        D.text(s, X0 + .6, ry + 1.75, 12.5, 1.1, env, size=.64, color=BLUE, font=S.F_REG)
+    for what, ry, rh in lines:
+        if what == "qa":
+            label(ry, "QA par phase" if fr else "QA per phase", "Dev test (realm TEST)" if fr else "Dev test (TEST realm)")
+            for k, q in enumerate(K["qa"]):
+                a, z = max(X(q["a"]), TX0), min(X(q["b"]) + one, TX1)
+                if z <= TX0:
+                    continue
+                yy = ry + .45 + (k % 2) * 1.35
+                D.rect(s, a, yy, max(z - a, .4), 1.1, "C9A27E")
+                lab_ = f'{q["l"]}  {d(q["a"]).strftime("%d/%m")} → {d(q["b"]).strftime("%d/%m")}'
+                if z - a >= len(lab_) * .3 + .6:
+                    D.text(s, a, yy, max(z - a, .4), 1.1, lab_, size=.58, color="blanc", align="c", font=S.F_REG)
+                else:  # short bar: the label goes right of it
+                    D.text(s, z + .3, yy, 8, 1.1, lab_, size=.58, color="8A6A4A", anchor="m", font=S.F_REG)
+            us = [u for u in K.get("uat_sessions", []) if TX0 <= X(u["d"]) <= TX1]
+            if us:  # House UAT sessions on Dev test, under the QA bars: a mark per session, then one line per phase
+                uy = ry + 3.25
+                D.text(s, X0 + .6, uy - .05, 12.5, 1.0, "UAT + training maisons" if fr else "House UAT + training", size=.64, color="7A5C58", font=S.F_REG)
+                for u in us:
+                    D.rect(s, X(u["d"]), uy, max(one, .5), .9, "7A5C58")
+                phases_ = []
+                for u in us:
+                    if u.get("phase") not in phases_:
+                        phases_.append(u.get("phase"))
+                for j, ph in enumerate(phases_):  # each label next to its own marks: the last phase on the right, the others under
+                    grp = [u for u in us if u.get("phase") == ph]
+                    runs = [((f"Fin {ph} : " if fr else f"End of {ph}: ") if ph else "", {"bold": True})]
+                    for k_, u in enumerate(grp):
+                        runs += [(("   " if k_ else "") + u.get("house", "") + " ", {"bold": True}),
+                                 (d(u["d"]).strftime("%d/%m") + (f' {u["slot"]}' if u.get("slot") else ""), {})]
+                    last_ = j == len(phases_) - 1
+                    lx_ = (max(X(u["d"]) for u in grp) + max(one, .5) + .4) if last_ else min(X(u["d"]) for u in grp)
+                    ly_ = uy - .05 if last_ else uy + 1.0
+                    tb_ = D.text(s, lx_, ly_, 40, 1.0, [runs], size=.56, color="7A5C58", anchor="m", font=S.F_REG)
+                    if tb_ is not None:
+                        tb_.text_frame.word_wrap = False
+            continue
+        h = what
+        label(ry, h["name"], "STG Live")
+        by = ry + 1.35
+        for b in h["bars"]:
+            a, z = X(b["a"]), X(b["b"]) + one
+            if z <= TX0:
+                continue
+            D.rect(s, max(a, TX0), by, max(z - max(a, TX0), .35), 1.15, COL.get(b["k"], "D9D3CA"))
+        # the dates on one line above the bars, from the first bar: a colour key, the phase, its dates (no wrap)
+        if h["dates"]:
+            KFR = {"QA bugfix": "Bugfix QA", "UAT bugfix": "Bugfix UAT"}
+            runs = []
+            for j, (kind, txt) in enumerate(h["dates"]):
+                runs += [(("     " if j else "") + "■ ", {"color": COL.get(kind, "D9D3CA"), "size": .7}),
+                         ((KFR.get(kind, kind) if fr else kind) + " ", {"color": "gris"}), (txt, {"bold": True})]
+            n_ = sum(len(t) for t, _ in runs)
+            w_ = n_ * .36 + 1
+            x0 = min(X(min(b["a"] for b in h["bars"])), TX1 - w_)
+            tb_ = D.text(s, x0, by - 1.3, w_, 1.1, [runs], size=.62)
+            if tb_ is not None:
+                tb_.text_frame.word_wrap = False
+        if h.get("golive"):
+            xg = X(h["golive"])
+            D.rect(s, xg - .5, by + .1, 1.0, 1.0, RED, shape=MSO_SHAPE.DIAMOND)
+            right = xg + 9 > TX1 + 1
+            D.text(s, xg - 10.7 if right else xg + .7, by - .05, 10, 1.2,
+                   [[("Go-live ", {"color": RED}), (d(h["golive"]).strftime("%d/%m"), {"bold": True, "color": RED})]],
+                   size=.72, font=S.F_REG, align="r" if right else "l")
+    # day scale: a tick per working day, the date of each Monday, a light line across the lines on Mondays
+    dsy = bottom + .1
+    dd_ = A
+    while dd_ <= Z:
+        if dd_.weekday() < 5:
+            x = X(dd_)
+            if TX0 <= x <= TX1:
+                mon = dd_.weekday() == 0
+                D.line(s, x, dsy, x, dsy + (.55 if mon else .3), "8A8580" if mon else "C9BFB4", .5 if mon else .35)
+                if mon:
+                    D.line(s, x, top + 1.1, x, bottom, "EDE7DF", .3)
+                    D.text(s, x - 1.6, dsy + .5, 3.2, .8, dd_.strftime("%d/%m"), size=.5, color="texte", align="c", font=S.F_REG)
+        dd_ += _dt.timedelta(days=1)
+    D.line(s, TX0, dsy, TX1, dsy, "C9BFB4", .4)
+    bottom = dsy + 1.4
+    if "houses" in rows:
+        hy = bottom + .2; lx = TX0
+        for k, c in COL.items():
+            lab = COLFR.get(k, k) if fr else {"TNR": "TNR (KORE code removed)"}.get(k, k)
+            D.rect(s, lx, hy + .25, 1.4, .7, c); D.text(s, lx + 1.8, hy, 12, 1.1, lab, size=.62, color="gris"); lx += 2.4 + len(lab) * .4
+        D.rect(s, lx, hy + .2, .8, .8, RED, shape=MSO_SHAPE.DIAMOND); D.text(s, lx + 1.4, hy, 6, 1.1, "Go-live", size=.62, color="gris")
+        if K.get("uat_sessions"):
+            lx += 6.5
+            D.rect(s, lx, hy + .25, .6, .7, "7A5C58")
+            D.text(s, lx + 1.0, hy, 24, 1.1, ("Session UAT + training maisons sur Dev test (proposition)" if fr else "House UAT + training session on Dev test (proposal)"), size=.62, color="gris")
+        bottom = hy + 1.4
+    return max(bottom, my + 2.6)
+
+
+def _kpi_head(D, s, x, y, w, title, msg=""):
+    """Block title of the KPI slides: the title in ink, a short gold rule, then one line saying what to read."""
+    D.text(s, x, y - .3, w, 1.5, title, size=1.15, color="encre", font=S.F_REG, name="dx:kpi:head")
+    D.line(s, x, y + 1.3, x + 3, y + 1.3, "or", 1.2)
+    if msg:
+        D.text(s, x, y + 1.5, w, 1.1, msg, size=.66, color="texte", name="dx:kpi:msg")
+    return y + (2.7 if msg else 1.8)
+
+
+def _kpi_tiles(D, s, tiles, y, w=11):
+    for i, (k, v, sub, c) in enumerate(tiles):
+        x = X0 + i * w
+        D.text(s, x, y, w - .5, 1, k, size=.68, color="gris", caps=True, spacing=2)
+        D.text(s, x, y + 1.1, w - .5, 2.4, v, size=1.9, color=c, font=S.F_LIGHT)
+        D.text(s, x, y + 3.6, w - .2, 1.6, sub, size=.62, color="texte")
+
+
+def k_kpi(D, s, sl, y):
+    """Two meeting slides from the same data. part "build": key figures, phase deliveries on the sprints, progress per
+    phase (with where it can be tested), tickets done per week, progress per feature in small. part "qa": progressive QA
+    per phase on Dev test, QA / UAT / bugfix per House on STG Live, bugs per phase (fake data until the first Bug)."""
+    K = sl["kpi_data"]; fr = K["fr"]; RED = "B3261E"
+    part = K.get("part", "build")
+    if part == "qa":
+        tiles = [("Bugs ouverts (exemple)" if fr else "Bugs open (example)", "7" if not K["bugs"] else str(K["bugs_open"]),
+                  ("données fictives, remplacées dès les premiers bugs" if fr else "fake data, replaced by the first real bugs") if not K["bugs"]
+                  else (f'{K["bugs"]} remontés' if fr else f'{K["bugs"]} raised'), "C9B8B0" if not K["bugs"] else RED)]
+        if K.get("qa"):
+            q0 = K["qa"][0]
+            tiles.append(("Début de la QA" if fr else "QA starts", q0["a"][8:10] + "/" + q0["a"][5:7],
+                          ("phase 1 sur Dev test" if fr else "phase 1 on Dev test"), "encre"))
+        if K.get("stg"):
+            tiles.append(("STG Live", K["stg"][8:10] + "/" + K["stg"][5:7], ("déploiement, puis QA et UAT par maison" if fr else
+                                                                            "deployment, then QA and UAT per House"), "encre"))
+        gls = sorted(h["golive"] for h in K["houses"] if h.get("golive"))
+        if gls:
+            tiles.append(("Premier go-live" if fr else "First go-live", gls[0][8:10] + "/" + gls[0][5:7],
+                          next(h["name"] for h in K["houses"] if h.get("golive") == gls[0]), RED))
+        _kpi_tiles(D, s, tiles, y, w=12)
+        tl = _kpi_tl(D, s, K, y + 6.0, "2026-12-07", "2027-03-21", ("qa", "houses"))
+        y2 = tl + .4
+        bx2, bw2 = X0, 46
+        _kpi_head(D, s, bx2, y2, bw2, "Bugs remontés par phase" if fr else "Bugs raised per phase",
+                  ("exemple : pas encore de bug dans Jira" if fr else "example: no bug in Jira yet") if not K["bugs"] else
+                  (f'{K["bugs_open"]} ouverts sur {K["bugs"]}' if fr else f'{K["bugs_open"]} open out of {K["bugs"]}'))
+        y2 += 1.3
+        fake = not K["bugs"]
+        data = K.get("bug_data") or [{"p": "P1", "raised": 4, "fixed": 4, "fix": 1.5}, {"p": "P2", "raised": 8, "fixed": 1, "fix": 2.8},
+                                     {"p": "P3", "raised": 3, "fixed": 0, "fix": None}, {"p": "P4", "raised": 0, "fixed": 0, "fix": None}]
+        if fake:  # the example is flagged next to the title, the cards keep real colours
+            tag = "EXEMPLE : données fictives, en attendant les premiers bugs" if fr else "EXAMPLE: fake data until the first bugs are logged"
+            D.rect(s, bx2 + 16, y2 - .3, len(tag) * .4 + 1.6, 1.3, RED, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+            D.text(s, bx2 + 16, y2 - .3, len(tag) * .4 + 1.6, 1.3, tag, size=.66, color="blanc", align="c", font=S.F_REG)
+        GREEN = "7E9A6E"
+        cw, gap, cy, ch = 21.25, 1.0, y2 + 1.4, 7.0
+        for k, r in enumerate(data):
+            x = X0 + k * (cw + gap)
+            op = r["raised"] - r["fixed"]
+            D.rect(s, x, cy, cw, ch, "F1ECE5")
+            D.rect(s, x, cy, .35, ch, RED if op else GREEN)
+            D.text(s, x + 1.2, cy + .5, 8, 1.2, f'Phase {r["p"][1:]}', size=.8, color="gris", font=S.F_REG)
+            D.text(s, x + 1.2, cy + 1.6, 8, 3, str(op), size=2.6, color=RED if op else GREEN, font=S.F_LIGHT)
+            D.text(s, x + 6.2, cy + 2.6, 9, 1.2, "ouverts" if fr else "open", size=.8, color=RED if op else GREEN, font=S.F_REG)
+            D.text(s, x + 12, cy + 1.55, cw - 12.6, 1.1, [[(str(r["raised"]), {"bold": True}), (" remontés" if fr else " raised", {"color": "gris"})]], size=.74)
+            D.text(s, x + 12, cy + 2.75, cw - 12.6, 1.1, [[(str(r["fixed"]), {"bold": True}), (" corrigés" if fr else " fixed", {"color": "gris"})]], size=.74)
+            fx = (f'{r["fix"]} j' if fr else f'{r["fix"]} d') if r["fix"] is not None else "-"
+            D.text(s, x + 12, cy + 3.95, cw - 12.6, 1.1, [[(fx, {"bold": True}), (" pour corriger" if fr else " to fix", {"color": "gris"})]], size=.74)
+            bx, bw = x + 1.2, cw - 2.4
+            if r["raised"]:
+                D.rect(s, bx, cy + 5.5, bw * r["fixed"] / r["raised"], .55, GREEN)
+                D.rect(s, bx + bw * r["fixed"] / r["raised"], cy + 5.5, bw * op / r["raised"], .55, RED)
+            else:
+                D.rect(s, bx, cy + 5.5, bw, .55, "E3DCD4")
+        ry = cy + ch
+        tops, hs = [ry], [1.2]
+        return tops[-1] + hs[-1]
+    # ---- build
+    pct = round(100 * K["done"] / max(1, K["tot"]))
+    l7 = K["last7"]
+    tiles = [("Terminés" if fr else "Done", f'{K["done"]} / {K["tot"]}', (f"{pct} % du build" if fr else f"{pct} % of the build"), "encre"),
+             ("7 derniers jours" if fr else "Last 7 days", ("+" + str(l7)) if l7 is not None else "-", ("tickets terminés" if fr else "tickets done"), "encre"),
+             ("Stories fonctionnelles" if fr else "Functional stories", f'{K["stories"][0]} / {K["stories"][1]}',
+              (f'tâches techniques : {K["tasks"][0]} / {K["tasks"][1]}' if fr else f'technical tasks: {K["tasks"][0]} / {K["tasks"][1]}'), "encre")]
+    _kpi_tiles(D, s, tiles, y, w=12)
+    tl = _kpi_tl(D, s, K, y + 6.2, "2026-11-20", "2027-03-21", ("rel",))
+    py = tl + 1.4
+    late = [p for p in K["phases"] if p["late"]]
+    msg = ("; ".join((f'{p["n"]} en retard : {round(100 * p["done"] / max(1, p["tot"]))} % fait pour {round(100 * p["exp"])} % attendu' if fr else
+                      f'{p["n"]} late: {round(100 * p["done"] / max(1, p["tot"]))} % done vs {round(100 * p["exp"])} % expected') for p in late)
+           or ("aucune phase en retard" if fr else "no phase behind"))
+    py = _kpi_head(D, s, X0, py, 44, "Avancement par phase" if fr else "Progress per phase", msg) + .2
+    bx, bw = X0 + 5, 15
+    D.text(s, bx + bw + 10.4, py - 1.1, 10, 1, "Testable sur" if fr else "Testable on", size=.6, color="gris")
+    for p in K["phases"]:
+        D.text(s, X0, py, 5, 1, [[(p["n"] + " ", {"bold": True}), (p["due"], {"color": "gris"})]], size=.7)
+        D.rect(s, bx, py + .15, bw, .85, "ECE6DD"); D.rect(s, bx, py + .15, bw * p["done"] / max(1, p["tot"]), .85, "1A1A1A")
+        if p["dev"]:
+            D.rect(s, bx + bw * p["done"] / max(1, p["tot"]), py + .15, bw * p["dev"] / max(1, p["tot"]), .85, "2F5D8A")
+        D.line(s, bx + bw * p["exp"], py - .1, bx + bw * p["exp"], py + 1.25, RED, 1)
+        D.text(s, bx + bw + .6, py, 4.4, 1, f'{p["done"]}/{p["tot"]}', size=.68)
+        D.text(s, bx + bw + 4.6, py, 6, 1, p["st"], size=.64, color=RED if p["late"] else "texte", font=S.F_REG)
+        D.text(s, bx + bw + 10.4, py, 9, 1, p["env"], size=.64, color="2F5D8A" if p["env_ok"] else "gris", font=S.F_REG)
+        py += 1.6
+    D.rect(s, bx, py + .25, 1.2, .7, "1A1A1A"); D.text(s, bx + 1.6, py + .05, 6, 1, "Terminé" if fr else "Done", size=.6, color="gris")
+    D.rect(s, bx + 7, py + .25, 1.2, .7, "2F5D8A"); D.text(s, bx + 8.6, py + .05, 9, 1, "En dev ou revue" if fr else "In dev or review", size=.6, color="gris")
+    D.line(s, bx + 17.5, py + .05, bx + 17.5, py + 1.05, RED, 1); D.text(s, bx + 18.1, py + .05, 10, 1, "Attendu à date" if fr else "Expected to date", size=.6, color="gris")
+    # velocity, right of the phases
+    vx, vw, vy = 52, 18, tl + 1.4
+    vv = K["vel"]
+    full = [v for v in vv if not v["partial"]]
+    cur = next((v for v in vv if v["partial"]), None)
+    def wk(v):  # a calendar week said by its dates, Monday to Friday; no sprint here: sprints start on Fridays
+        m = _dt.date.fromisoformat(v["mon"])
+        return m, m + _dt.timedelta(days=4), ""
+    def wtxt(v):
+        m, f_, _ = wk(v)
+        return (f'la semaine du {m.strftime("%d/%m")}' if fr else f'the week of {m.strftime("%d/%m")}')
+    msg = (", ".join(([f'{full[-1]["v"]} {wtxt(full[-1])}' if fr else f'{full[-1]["v"]} {wtxt(full[-1])}'] if full else []) +
+                     ([f'{cur["v"]} depuis lundi' if fr else f'{cur["v"]} since Monday'] if cur else []))
+)
+    vy = _kpi_head(D, s, vx, vy, vw + 2, "Tickets terminés par semaine" if fr else "Tickets done per week", msg) - .4
+    base = vy + 8.2
+    vmax = max([v["v"] for v in K["vel"]] + [1]); sc = 6.6 / vmax
+    for i, v in enumerate(K["vel"][-5:]):
+        x = vx + 1 + i * 3.6
+        D.rect(s, x, base - v["v"] * sc, 2.2, max(v["v"] * sc, .1), "8A8580" if v["partial"] else "1A1A1A")
+        D.text(s, x - .6, base - v["v"] * sc - 1.1, 3.4, 1, str(v["v"]), size=.62, align="c", font=S.F_REG)
+        m, f_, sp = wk(v)
+        rng = f'{m.strftime("%d/%m")} → ' + (("auj." if fr else "today") if v["partial"] else f_.strftime("%d/%m"))
+        D.text(s, x - 1, base + .2, 4.2, 1, rng, size=.5, color="gris", align="c")
+    D.line(s, vx, base, vx + vw, base, "D9D3CA", .6)
+    # progress per feature, small, right
+    fx, fw, fy = 73, 21, tl + 1.4
+    started = sum(1 for a in K["areas"] if a["done"] or a["dev"])
+    complete = sum(1 for a in K["areas"] if a["done"] == a["tot"])
+    fy = _kpi_head(D, s, fx, fy, fw, "Par fonctionnalité" if fr else "Per feature",
+                   (f'{complete} terminées, {started} démarrées sur {len(K["areas"])}' if fr else
+                    f'{complete} done, {started} started out of {len(K["areas"])}')) - .2
+    for a in K["areas"]:
+        D.text(s, fx, fy, 10.5, .9, a["n"], size=.58)
+        bx3, bw3 = fx + 10.8, 6.5
+        D.rect(s, bx3, fy + .2, bw3, .55, "ECE6DD"); D.rect(s, bx3, fy + .2, bw3 * a["done"] / max(1, a["tot"]), .55, "1A1A1A")
+        if a["dev"]:
+            D.rect(s, bx3 + bw3 * a["done"] / max(1, a["tot"]), fy + .2, bw3 * a["dev"] / max(1, a["tot"]), .55, "2F5D8A")
+        D.text(s, bx3 + bw3 + .3, fy, 3.5, .9, f'{a["done"]}/{a["tot"]}', size=.56, color="texte")
+        fy += 1.05
+    return max(py + 1.4, fy, base + 1.4)
+
+
+def k_cards(D, s, sl, y):
+    """Grid of cards (4 x 2 by default): title, what the area does, owner, and an optional « change » line in colour
+    (staffing evolution). A card flagged « hl » gets a warm tint (an area without owner, a gap)."""
+    cards = sl["cards"]; ncol = sl.get("cols", 4)
+    nrow = -(-len(cards) // ncol)
+    gap = 1.2
+    cw = (XW - (ncol - 1) * gap) / ncol
+    ch = (FOOT_Y - 1.6 - y - (nrow - 1) * gap) / nrow
+    for k, c in enumerate(cards):
+        x, yy = X0 + (k % ncol) * (cw + gap), y + (k // ncol) * (ch + gap)
+        D.rect(s, x, yy, cw, ch, "F3E3DB" if c.get("hl") else "F1ECE5", name="dx:card")
+        D.text(s, x + 1.1, yy + .9, cw - 2.2, 2.4, c["t"], size=1.15, color="encre", font=S.F_REG, name="dx:card:t")
+        D.text(s, x + 1.1, yy + 3.4, cw - 2.2, 4.6, c.get("d", ""), size=.74, color="texte", line=1.2, name="dx:card:d")
+        if c.get("change"):
+            D.text(s, x + 1.1, yy + 7.6, cw - 2.2, 4.2, c["change"], size=.72, color=c.get("change_c", "2F5D8A"), font=S.F_REG,
+                   line=1.15, name="dx:card:chg")
+        D.text(s, x + 1.1, yy + ch - 3.1, cw - 2.2, 2.6, [[(c.get("owner_l", "Owner") + "  ", {"color": "gris"}),
+                                                          (c.get("owner", ""), {"bold": True, "color": "B3261E" if c.get("hl") else "encre"})]],
+               size=.76, name="dx:card:o")
+    return y + nrow * (ch + gap)
+
+
+def _org_count(name):
+    """Headcount carried by a chip: « 4 developers » counts 4, « +1 … » is pending, anything else counts 1."""
+    m = re.match(r"\s*(\+?)(\d+)\s", name)
+    if m:
+        return (0, int(m.group(2))) if m.group(1) else (int(m.group(2)), 0)
+    return 1, 0
+
+
+def k_org(D, s, sl, y):
+    """Organization and staffing: key figures on top, then one band per area with its headcount, the role, the people
+    as same-size chips on a grid (owner dark, member light, newcomer blue, missing red; the role in brackets goes on a
+    small second line) and the dated staffing changes, in red when they are a risk."""
+    rows = sl["rows"]; fr = sl.get("lang") == "fr"
+    RED, BLUE, GOLD = "B3261E", "2F5D8A", "B8975A"
+    # figures, all computed from the rows
+    seen, people, pending, gaps = set(), 0, 0, 0
+    per = []
+    for r in rows:
+        n = pend = gap = 0
+        for p in r["people"]:
+            name, kind = p if isinstance(p, (list, tuple)) else (p, "")
+            if kind == "gap":
+                gap += 1; continue
+            c, pe = _org_count(name)
+            n += c; pend += pe
+            key = re.sub(r"\s*\(.*", "", name).strip().lower()
+            if c == 1 and key not in seen:
+                seen.add(key); people += 1
+            elif c > 1:
+                people += c
+            pending += pe
+        gaps += gap
+        per.append((n, pend, gap))
+    changes = [c for r in rows for c in (r.get("changes") or [])]
+    risks = sum(1 for c in changes if c.get("risk"))
+    owners = sum(1 for r in rows if any((p[1] if isinstance(p, (list, tuple)) else "") == "owner" for p in r["people"]))
+    tiles = [(("Personnes sur KORE" if fr else "People on KORE"), str(people),
+              (f"+{pending} en attente de décision" if fr else f"+{pending} pending decision") if pending else "", "encre"),
+             (("Domaines avec porteur" if fr else "Areas with an owner"), f"{owners}/{len(rows)}",
+              ("un porteur nommé par domaine" if fr else "a named owner per area"), "encre" if owners == len(rows) else RED),
+             (("Postes à pourvoir" if fr else "Open positions"), str(gaps), ("à nommer" if fr else "to name"), RED if gaps else "encre"),
+             (("Évolutions du staffing" if fr else "Staffing changes"), str(len(changes)),
+              (f"dont {risks} à risque, en rouge" if fr else f"{risks} of them at risk, in red"), RED if risks else "encre")]
+    if sl.get("tiles"):
+        _kpi_tiles(D, s, tiles, y, w=22)
+        y += 5.6
+    cols = [("Domaine" if fr else "Area", 14), ("Rôle" if fr else "Role", 17.5), ("Eff." if fr else "Head.", 5), ("Équipe" if fr else "Team", 29.5), ("Évolutions du staffing" if fr else "Staffing changes", 22)]
+    xs, x = [], X0
+    for h, w in cols:
+        xs.append(x)
+        D.text(s, x + (.8 if x == X0 else 0), y, w, 1, h, size=.62, color="gris", caps=True, spacing=2)
+        x += w
+    D.line(s, X0, y + 1.2, X0 + XW, y + 1.2, "encre", 1)
+    y += 1.4
+    rh = (FOOT_Y - 2.4 - y) / len(rows)
+    CW, CH, GAP, PER = 9.3, 1.45, .4, 3
+    for i, r in enumerate(rows):
+        yy = y + i * rh
+        if i % 2 == 0:
+            D.rect(s, X0, yy, XW, rh, "F1ECE5", name="dx:org:band")
+        if r.get("gap"):
+            D.rect(s, X0, yy, .35, rh, RED)
+        D.text(s, X0 + .8, yy, 13, rh, r["area"], size=.86, color="encre", font=S.F_REG, anchor="m")
+        D.text(s, xs[1], yy, 17, rh, r.get("role", ""), size=.62, color="texte", anchor="m")
+        n, pend, gap = per[i]
+        D.text(s, xs[2], yy, 2.6, rh, str(n), size=1.6, color="encre" if n else RED, font=S.F_LIGHT, anchor="m", align="r")
+        sub = " ".join(t for t in ((f"+{pend}" if pend else ""), ((f"-{gap}" if False else "")),) if t)
+        if pend:
+            D.text(s, xs[2] + 2.8, yy + rh / 2 - .9, 2.2, .9, f"+{pend}", size=.6, color=BLUE, font=S.F_REG)
+        if gap:
+            D.text(s, xs[2] + 2.8, yy + rh / 2 + .05, 2.2, .9, f"{gap} ⃠" if False else f"-{gap}", size=.6, color=RED, font=S.F_REG)
+        ppl = r["people"]
+        nl = -(-len(ppl) // PER)
+        cy0 = yy + rh / 2 - (nl * CH + (nl - 1) * .3) / 2
+        for k, p in enumerate(ppl):
+            name, kind = p if isinstance(p, (list, tuple)) else (p, "")
+            m = re.match(r"(.*?)\s*\((.*)\)\s*$", name)
+            main, tag = (m.group(1), m.group(2)) if m else (name, "")
+            cx = xs[3] + (k % PER) * (CW + GAP)
+            cy = cy0 + (k // PER) * (CH + .3)
+            fill, fg = {"owner": ("1A1A1A", "blanc"), "new": (BLUE, "blanc"), "gap": (RED, "blanc")}.get(kind, ("D9D2C9", "encre"))
+            mn = re.match(r"\s*(\+?\d+)\s", main)
+            if kind == "gap":
+                ini = "?"
+            elif mn:
+                ini = mn.group(1)
+            else:
+                ws = [w for w in re.split(r"[\s-]+", main) if w and w[0].isalpha()]
+                ini = "".join(w[0].upper() for w in ws[:2]) or "?"
+            AV = CH
+            D.rect(s, cx, cy, AV, AV, fill, shape=MSO_SHAPE.OVAL, name="dx:org:avatar")
+            D.text(s, cx, cy, AV, AV, ini, size=.5, color=fg, font=S.F_REG, align="c", anchor="m")
+            tx, tw = cx + AV + .35, CW - AV - .35
+            col = RED if kind == "gap" else "encre"
+            if tag:
+                D.text(s, tx, cy - .05, tw, .8, main, size=.58, color=col, font=S.F_REG, anchor="m")
+                D.text(s, tx, cy + .72, tw, .7, tag, size=.46, color="gris", anchor="m")
+            else:
+                D.text(s, tx, cy, tw, CH, main, size=.58, color=col, font=S.F_REG, anchor="m")
+        ch = r.get("changes") or []
+        cx = xs[4] + .4
+        if ch:
+            ly = yy + rh / 2 - len(ch) * 1.35 / 2
+            for c in ch:
+                col = RED if c.get("risk") else "encre"
+                D.text(s, cx, ly, 4.6, 1.35, c["d"], size=.56, color=RED if c.get("risk") else GOLD, font=S.F_REG, anchor="m")
+                D.text(s, cx + 5.1, ly, 16.6, 1.35, c["t"], size=.58, color=col, anchor="m")
+                ly += 1.35
+        else:
+            D.text(s, cx, yy, 21, rh, "Pas de changement" if fr else "No change", size=.6, color="gris", anchor="m")
+    lx, ly = X0, y + len(rows) * rh + .35
+    for lab, fill in ((("Porteur" if fr else "Owner"), "1A1A1A"), (("Membre" if fr else "Member"), "D9D2C9"), (("Nouveau" if fr else "New"), BLUE), (("À pourvoir" if fr else "Missing"), RED)):
+        D.rect(s, lx, ly + .15, .9, .9, fill, shape=MSO_SHAPE.OVAL); D.text(s, lx + 1.3, ly, 8, 1.1, lab, size=.58, color="gris"); lx += 9
+    D.text(s, lx + 2, ly, 40, 1.1, ("Eff. = personnes dans le domaine ; +n en attente de décision, -n poste à pourvoir" if fr else
+                                   "Head. = people in the area; +n pending decision, -n open position"), size=.58, color="gris")
+    return ly + 1.2
+
+
+KINDS = {"org": k_org, "cards": k_cards, "kpi": k_kpi, "table": k_table, "tiles_table": k_tiles_table, "progress": k_progress, "burndown": k_burndown, "sprint": k_sprint,
          "gantt": k_gantt, "milestones": k_milestones, "meteo": k_meteo, "matrix": k_matrix, "diagram": k_diagram,
          "gate": k_gate, "weekly": k_weekly, "mail": k_mail}
 
@@ -627,12 +1202,56 @@ def _jump(run, src_slide, dst_slide):
     S.plain_link(run)
 
 
+def _agenda_cards(D, s, deck, by_id, items):
+    """Contents of a deck without section slides: a grid of cards, each with the slide number, its section in small
+    caps and its title; the whole card title is a link to the slide."""
+    secs = {sid: sl for sid, sl in zip(slide_ids(deck), deck["slides"])}
+    # numbers as shown in the slideshow: hidden slides are skipped, the contents slide is inserted second afterwards
+    vis = [x for x in D.prs.slides if x._element.get("show") != "0"]
+    total = len(vis)  # vis already holds the contents slide (created last, moved second afterwards)
+    cards = []
+    for sid, title in items:
+        sl = secs.get(sid, {})
+        if sid not in by_id or sl.get("hidden") or by_id[sid] not in vis:
+            continue
+        num = vis.index(by_id[sid]) + 2
+        sec = sl.get("eyebrow") or sl.get("section") or ""
+        cards.append([num, num, sec if sec != title else "", title, sid])
+    starts = sorted(c[0] for c in cards)
+    for c in cards:  # a card covers its continuation pages, up to the next card
+        nxt = [v for v in starts if v > c[0]]
+        c[1] = (nxt[0] - 1) if nxt else total
+    cards = [tuple(c) for c in cards]
+    n = len(cards)
+    ncol = 3 if n > 6 else 2
+    nrow = -(-n // ncol)
+    gx, gy, gw, gh = X0, 12.0, 88.0, 38.5
+    cw, ch = (gw - (ncol - 1) * 1.4) / ncol, min(8.6, (gh - (nrow - 1) * 1.2) / max(1, nrow))
+    for k, (num, end, sec, title, sid) in enumerate(cards):
+        c, r = k % ncol, k // ncol
+        x, y = gx + c * (cw + 1.4), gy + r * (ch + 1.2)
+        card = D.rect(s, x, y, cw, ch, "F1ECE5", name="dx:toc:card")
+        D.rect(s, x, y, .3, ch, "or")
+        if sec:
+            D.text(s, x + 1.6, y + ch / 2 - 1.9, cw - 2.6, 1.1, sec, size=.68, color="gris", caps=True, spacing=2.4, name="dx:toc:sec")
+        D.text(s, x + 1.6, y + ch / 2 - (.6 if sec else 1.1), cw - 2.6, 2.6, title, size=1.15, color="encre", font=S.F_REG, name="dx:toc:title")
+        if card is not None:  # the whole card is the link (a hyperlink on the text hides it in some viewers)
+            link = D.rect(s, x, y, cw, ch, None, name="dx:toc:link")
+            (link or card).click_action.target_slide = by_id[sid]
+    chrome(D, s, {"section": _t("Sommaire"), "kind": "agenda"}, deck, 2, False)
+    return s
+
+
 def agenda_slide(D, deck, by_id, project):
     """« Sommaire » right after the cover: sections (level 0) and their slides (level 1), each a link."""
     s = D.new(layout=1)
-    D.text(s, X0, 4.4, 80, 1.2, _t("Dossier projet · Sommaire"), size=.95, color="gris", caps=True, spacing=4.5, name="dx:eyebrow")
+    eb = deck.get("agenda_eyebrow", _t("Dossier projet · Sommaire"))
+    if eb:
+        D.text(s, X0, 4.4, 80, 1.2, eb, size=.95, color="gris", caps=True, spacing=4.5, name="dx:eyebrow")
     D.placeholder(s, 0, X0, 5.9, 80, 3.0, _t("Sommaire"), size=2.4, color="encre", name="dx:slide:sommaire")
     groups = agenda(deck)
+    if len(groups) == 1 and not any(sl["kind"] == "section" for sl in deck["slides"]):  # a meeting deck: one card per subject
+        return _agenda_cards(D, s, deck, by_id, groups[0][2])
     half = (sum(len(g[2]) + 1 for g in groups) + 1) // 2
     cols, cur, n = [[], []], 0, 0
     for g in groups:
@@ -669,11 +1288,15 @@ def render(deck, mdir, out, only=None):
     D = S.Deck(mdir, deck.get("logos"))
     ids = slide_ids(deck)
     by_id, warnings = {}, []
+    hid = 0  # hidden slides so far: the slideshow numbers skip them
     for n, (sid, sl) in enumerate(zip(ids, deck["slides"]), 1):
         if only and sid not in only and str(n) not in only:
             continue
         k = sl["kind"]
         num = n + (1 if n > 1 and not only else 0)  # agenda is slide 2
+        num -= hid
+        if sl.get("hidden"):
+            hid += 1
         if k == "cover":
             s = D.new(dark=True, layout=0)
             lg = D.logo("dark")
@@ -691,7 +1314,7 @@ def render(deck, mdir, out, only=None):
             spec = importlib.util.spec_from_file_location("pmf_onepager", path)
             op = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(op)
-            op.draw_frame(op.Canvas(s), json.loads((mdir / sl.get("planning", "planning.json")).read_text(encoding="utf-8")))
+            op.draw_frame(op.Canvas(s), op.view(json.loads((mdir / sl.get("planning", "planning.json")).read_text(encoding="utf-8")), sl))
             by_id[sid] = s
             continue
         elif k == "section":
@@ -716,6 +1339,8 @@ def render(deck, mdir, out, only=None):
                 warnings.append(f"{sid}: contenu estimé jusqu'à {bottom:.1f} cq (pied de page à {FOOT_Y})")
             chrome(D, s, sl, deck, num, False)
         D.drop_empty_placeholders(s)
+        if sl.get("hidden") and not (only and sid in only):  # greyed in PowerPoint, skipped in the slideshow; shown when picked by --only
+            s._element.set("show", "0")
         by_id[sid] = s
     if not only:
         ag = agenda_slide(D, deck, by_id, deck.get("project", ""))

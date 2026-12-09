@@ -41,6 +41,63 @@ except ImportError:  # reported by main()
 
 HERE = Path(__file__).resolve().parent
 
+
+def _opaque(wb):
+    """openpyxl writes 6-digit colours as ARGB with alpha 00. Excel on a desktop ignores the alpha, Excel for the web
+    applies it: black bands and coloured cells come out white. Every colour is made opaque (FF) before saving."""
+    from copy import copy
+    from openpyxl.styles import Border, Color, PatternFill, Side
+
+    def op(col):
+        if col is not None and getattr(col, "type", None) == "rgb" and isinstance(col.rgb, str) \
+                and len(col.rgb) == 8 and col.rgb.startswith("00"):
+            return Color(rgb="FF" + col.rgb[2:])
+        return col
+
+    def f_fill(f):
+        if f is None or not getattr(f, "fill_type", None):
+            return copy(f) if f is not None else f
+        return PatternFill(fill_type=f.fill_type, fgColor=op(f.fgColor), bgColor=op(f.bgColor))
+
+    def f_font(f):
+        if f is None:
+            return f
+        g = copy(f)  # a StyleProxy copies to the real Font
+        if g.color is not None:
+            g.color = op(g.color)
+        return g
+
+    def f_side(sd):
+        return sd if sd is None or sd.color is None else Side(style=sd.style, color=op(sd.color))
+
+    def f_border(b):
+        return Border(left=f_side(b.left), right=f_side(b.right), top=f_side(b.top), bottom=f_side(b.bottom))
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if c.has_style:
+                    c.fill, c.font, c.border = f_fill(c.fill), f_font(c.font), f_border(c.border)
+        for rng in ws.conditional_formatting:
+            for rule in rng.rules:
+                if rule.dxf is not None:
+                    if rule.dxf.fill is not None:
+                        rule.dxf.fill = f_fill(rule.dxf.fill)
+                    if rule.dxf.font is not None and rule.dxf.font.color is not None:
+                        rule.dxf.font = f_font(rule.dxf.font)
+        tc = ws.sheet_properties.tabColor
+        if tc is not None:
+            ws.sheet_properties.tabColor = op(tc)
+
+
+if Workbook is not None and not getattr(Workbook.save, "_opaque", False):
+    _save = Workbook.save
+
+    def _save_opaque(self, filename):
+        _opaque(self)
+        return _save(self, filename)
+    _save_opaque._opaque = True
+    Workbook.save = _save_opaque
+
 # Filled by configure() from the mission profile (+ optional profiles/<mission>/office-templates.json).
 MISSION = CLIENT = OWNER = HEADER_RIGHT = MISSION_ID = ""
 VERSION_DATE = T0 = date.today()
@@ -129,6 +186,12 @@ def inject_cache(path):
 # conditional format, drop-down list, sheet name and footer just before saving.
 LANG = "fr"
 EN = {
+    "Jeux de données": "Test data sets", "Jeu de données": "Data set", "État du client": "Customer state",
+    "Maison": "Maison", "Environnement": "Environment", "Volume proposé": "Proposed volume", "Nécessaire pour": "Needed by", "Sert à tester": "Used to test",
+    "Jeux de données de test, un par ligne.": "Test data sets, one per line.", "avant chaque campagne de test": "before each test campaign",
+    "Contacts": "Contacts", "Équipe": "Team", "Nom": "Name", "Rôle": "Role", "Société": "Company", "E-mail": "Email",
+    "Téléphone": "Phone", "Contacts de la mission, une personne par ligne.": "Mission contacts, one person per line.",
+    "à chaque arrivée ou départ": "at each arrival or departure",
     # sheets, titles, purposes, frequencies
     "Registre": "Register", "Matrice": "Matrix", "Périmètre": "Scope", "Synthèse": "Summary", "À propos": "About",
     "Registre des risques": "Risk register", "Matrice des risques": "Risk matrix", "Matrice RACI": "RACI matrix",
@@ -221,7 +284,7 @@ EN = {
     "La colonne « Validé <CLIENT> » ne passe à Oui que sur accord écrit du sponsor ou du Product Owner.":
         "The « Approved by <CLIENT> » column turns to Yes only on written approval from the sponsor or the Product Owner.",
 }
-EN_SHEETS = {k: EN[k] for k in ("Registre", "Matrice", "Périmètre", "Synthèse", "À propos")}
+EN_SHEETS = {k: EN[k] for k in ("Registre", "Matrice", "Périmètre", "Synthèse", "À propos", "Contacts", "Jeux de données")}
 EN_PHRASES = [("  ·  Propriétaire : ", "  ·  Owner: "), ("  ·  Mise à jour : ", "  ·  Updated: "),
               ("  ·  Version du ", "  ·  Version of "), ("  ·  Confidentiel", "  ·  Confidential"),
               ("  ·  Les lignes fournies sont des exemples à remplacer", "  ·  Rows provided are examples to replace"),
@@ -302,7 +365,8 @@ def fill(c):
     return PatternFill("solid", start_color=c, end_color=c)
 
 
-def font(size=10, bold=False, color=ANTHRACITE, italic=False, name=SANS):
+def font(size=10, bold=False, color=ANTHRACITE, italic=False, name=None):
+    name = name or SANS  # resolved at call time: the profile may set the client font
     return Font(name=name, size=size, bold=bold, color=color, italic=italic)
 
 
@@ -391,7 +455,7 @@ def dropdown(ws, rng, values):
 def finish(ws, ncols, freeze, landscape=True, print_rows=None):
     ws.sheet_view.showGridLines = False
     ws.sheet_view.zoomScale = 100
-    ws.freeze_panes = freeze
+    ws.freeze_panes = None  # no frozen rows or columns (user preference, 03/12/2026); `freeze` kept for compatibility
     ws.page_setup.orientation = "landscape" if landscape else "portrait"
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
@@ -593,7 +657,7 @@ def build_raci(path):
                                                        font=Font(name=SANS, bold=val != "I", color=fg)))
     ws.conditional_formatting.add(f"{L(n-1)}7:{L(n-1)}{last}", CellIsRule(operator="notEqual", formula=['"OK"'],
                                   font=Font(name=SANS, bold=True, color=HAUT[1])))
-    dropdown(ws, grid, ["R", "A", "C", "I", "A/R", "—"])
+    dropdown(ws, grid, ["R", "A", "C", "I", "A/R", "TBD", "—"])
     legend_row = last + 2
     ws.cell(legend_row, 1, "R = réalise  ·  A = décide et rend compte (un seul par activité)  ·  C = consulté  ·  I = informé  ·  A/R = décide et réalise").font = font(9, color=GRIS, italic=True)
     ws.merge_cells(start_row=legend_row, start_column=1, end_row=legend_row, end_column=n)
@@ -850,6 +914,73 @@ def build_scope(path):
     inject_cache(path)
 
 
+# ---------------------------------------------------------------- 5. Contacts
+CONTACT_FIELDS = ("equipe", "nom", "role", "societe", "email", "telephone")
+
+
+def build_contacts(path):
+    """One person per line. Sheet read back by `livrables --pull` (columns in CONTACT_FIELDS order, from row 7)."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Contacts"
+    cols = [("Équipe", 22), ("Nom", 22), ("Rôle", 40), ("Société", 18), ("E-mail", 32), ("Téléphone", 18)]
+    n = len(cols)
+    band(ws, n, "Contacts", "Contacts de la mission, une personne par ligne.", "à chaque arrivée ou départ", examples=False)
+    for i, (_, w) in enumerate(cols, 1):
+        ws.column_dimensions[L(i)].width = w
+    header_row(ws, 6, [c for c, _ in cols])
+    rows = C.get("contacts", [])
+    first, last = 7, max(7 + len(rows) + 20, 60)
+    for r in range(first, last + 1):
+        ws.row_dimensions[r].height = 24
+        for c in range(1, n + 1):
+            body_cell(ws.cell(r, c))
+    for i, x in enumerate(rows):
+        for c, f in enumerate(CONTACT_FIELDS, 1):
+            ws.cell(first + i, c).value = x.get(f, "") or None
+    zebra(ws, f"A{first}:{L(n)}{last}", first)
+    ws.auto_filter.ref = f"A6:{L(n)}{last}"
+    finish(ws, n, "C7", print_rows="6:6")
+    props(wb, "Contacts", "Contacts de la mission")
+    localize(wb)
+    wb.save(path)
+    inject_cache(path)
+
+
+# ---------------------------------------------------------------- 6. Test data sets
+DATASET_FIELDS = ("id", "jeu", "etat", "maison", "env", "besoin", "volume", "usage", "porteur")
+
+
+def build_datasets(path):
+    """Test data sets, one per line (read back by `livrables --pull` like Contacts)."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Jeux de données"
+    cols = [("ID", 8), ("Jeu de données", 30), ("État du client", 42), ("Maison", 15), ("Environnement", 18), ("Nécessaire pour", 22),
+            ("Volume proposé", 15), ("Sert à tester", 40), ("Porteur", 12)]
+    n = len(cols)
+    band(ws, n, "Jeux de données", "Jeux de données de test, un par ligne.", "avant chaque campagne de test", examples=False)
+    for i, (_, w) in enumerate(cols, 1):
+        ws.column_dimensions[L(i)].width = w
+    header_row(ws, 6, [c for c, _ in cols])
+    rows = C.get("datasets", [])
+    first, last = 7, max(7 + len(rows) + 15, 40)
+    for r in range(first, last + 1):
+        ws.row_dimensions[r].height = 34
+        for c in range(1, n + 1):
+            body_cell(ws.cell(r, c), center=c in (1, 7))
+    for i, x in enumerate(rows):
+        for c, f in enumerate(DATASET_FIELDS, 1):
+            ws.cell(first + i, c).value = x.get(f, "") or None
+    zebra(ws, f"A{first}:{L(n)}{last}", first)
+    ws.auto_filter.ref = f"A6:{L(n)}{last}"
+    finish(ws, n, "C7", print_rows="6:6")
+    props(wb, "Jeux de données", "Jeux de données de test")
+    localize(wb)
+    wb.save(path)
+    inject_cache(path)
+
+
 # ---------------------------------------------------------------- content, configuration, CLI
 DEFAULT_CONTENT = {
     "header_right": "Project Management",
@@ -901,6 +1032,8 @@ TARGETS = [  # (drive folder under 02 - Project Management, file prefix, builder
     ("03 - Roadmap", "Roadmap", build_roadmap),
     ("05 - Perimetre", "Scope", build_scope),
     ("06 - Risques", "Risks", build_risks),
+    ("02 - Gouvernance", "Contacts", build_contacts),
+    ("09 - Tests", "Datasets", build_datasets),
 ]
 
 
@@ -939,6 +1072,11 @@ def configure(mission):
                     globals()[k] = str(colours[k]).lstrip("#").upper()
         except Exception:
             pass
+    fonts = ident.get("fonts") or {}  # e.g. { sans: Montserrat, serif: Montserrat } : the client's typography
+    if fonts.get("sans"):
+        globals()["SANS"] = str(fonts["sans"])
+    if fonts.get("serif"):
+        globals()["SERIF"] = str(fonts["serif"])
     if Workbook is not None:
         HAIR, THIN, BLACK = Side(style="hair", color=FILET), Side(style="thin", color=FILET), Side(style="thin", color=NOIR)
         CELL_BORDER = Border(bottom=THIN)

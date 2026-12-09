@@ -27,6 +27,7 @@ conventions de tickets, glossaire) vit dans le **profil**, pas ici. Cette page n
   détail en sous-puces), **un seul niveau** d'indentation. Vaut pour tickets, pages, CR et livrables.
 - **Ne rien inventer** : acronyme, chiffre ou capacité inconnus -> « à confirmer ».
 - Les **exigences (TR) se citent mot pour mot**, jamais reformulées.
+- **Actions de développement : toujours une action globale de l'équipe** (« à prendre en compte par l'équipe de développement »). Jamais le prénom d'un développeur, jamais de PR, de ticket, de branche ni de détail d'implémentation, dans un CR, un sujet de suivi, une slide ou un mail. Les lead devs et tech leads peuvent être nommés (porteurs d'une action ou d'une décision), pas les développeurs. Règle posée par l'utilisateur le 02/12/2026.
 - **Pas de vraie mention `@`** dans un écrit : le nom en texte simple (sinon notification).
 
 ## Par support

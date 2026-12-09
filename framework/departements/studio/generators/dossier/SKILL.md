@@ -74,10 +74,16 @@ générateur `planning` ; `shades` pour les vacances, `day_ticks` pour l'échell
 sur une slide `table` = vue d'ensemble des portes GTF placées sur le planning via `kore` / `date`), `onepager`
 (slide unique dans le gabarit du client, si une mission le demande), `milestones`, `meteo`, `matrix`,
 `diagram` (blocs et flèches sur un canevas 1000 × h : schémas inter-équipes, architecture, diagramme de
-séquence), `gate`, `weekly`, `mail`. Tableau regroupé : `"group": true` sur la table affiche la première colonne une seule fois par groupe
+séquence), `gate`, `weekly`, `mail`. Options de tableau : `"compact": true` (lignes resserrées). Options de slide : `src_url` (lien du pied de
+page, ex. page Notion), `gate_owner` / `gate_dates` / `gate_state` (false : pas de porteur, pas de colonne de date, pas de % ni « blocker ») sur les
+slides `from_gate`. Options du deck : `agenda_eyebrow`, `kicker` (vides : rien au-dessus des titres),
+`fonts` (police du client, fichiers embarqués). Gantt `from_planning.headers: true` : vue d'ensemble avec la
+colonne des phases à gauche. Tableau regroupé : `"group": true` sur la table affiche la première colonne une seule fois par groupe
 (lignes déjà triées) ; l'Excel source garde la valeur sur chaque ligne. Cellules de tableau : texte (`**gras**`),
 `pill` (statut), `dot` (niveau de risque), `raci`, `heat` (ETP), `st` (pastille de chantier), `bar`
 (avancement %), `stack` (répartition des états). Exemple complet : `profiles/demo/dossier.json`.
+
+Carte des environnements au clic (HTML seulement) : `planning.json > environments` décrit chaque environnement (`{clé: {en: {...}, fr: {...}}}` avec `title`, `kering`, `salesforce`, `place`, `summary` [lignes], `houses` [[maison, partie SFCC (realm, instance), front, URL]], `systems` [[système, sert à, version branchée, ok|warn|tbc]]) ; une lane ou un élément porte `"env": "<clé>"`, et un élément peut porter `info` (`{en: [lignes], fr: [lignes]}`, « Qui : ... » mis en gras). Au clic sur une barre, un jalon ou un nom de ligne du Gantt `from_planning`, une carte affiche l'activité, l'environnement, la table par maison, les systèmes branchés ; Échap ou clic ailleurs la ferme. Rien d'inventé : « à confirmer » / `tbc`.
 
 Chaque slide est le **reflet d'un livrable existant** (règle 0 du skill `slide-style`) : le contenu de
 `dossier.json` vient du générateur ou du document source correspondant, jamais de tête.
@@ -92,3 +98,9 @@ comme police de substitution, ou installer Inter Light. Jamais de serif.
 - N'écrit que le fichier `.pptx` demandé, en local. Le dépôt dans un espace partagé suit le déroulé
   Office (`framework/garde-fous/_deroule-office.md`), après accord ; aucune notification.
 - Dépendance : `python-pptx` (`pip install python-pptx`) et Pillow (dimensions du logo).
+
+Fiche au clic du planning HTML : panneau latéral (activité, dates, environnement, par maison, systèmes branchés avec statut et risques mis en évidence). Titre traduit par `label_fr` sur l'élément de `planning.json` ; lignes « Libellé : valeur » de `info` rendues en tableau.
+
+Situation technique : `from_technical: {"page": n}` lit `technical.yml` (domaine, sujet, statut, situation, levier,
+échéance) et découpe les pages par poids (une situation à puces compte plus) ; déclarer plus de pages que
+nécessaire, les pages vides sont retirées du deck.

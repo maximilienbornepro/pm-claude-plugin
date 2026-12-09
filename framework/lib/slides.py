@@ -35,8 +35,9 @@ C = {
 }
 # Levels, statuses, RACI and workstream status: one colour per meaning, everywhere.
 LEVEL = {"l1": "EEE8DF", "l2": C["sable"], "l3": C["taupe"], "l4": C["bordeaux"]}
-PILL = {"ok": (C["sauge"], C["encre"]), "cours": (C["sable"], C["encre"]), "risque": (C["taupe"], C["encre"]),
-        "bloque": (C["bordeaux"], C["blanc"]), "afaire": (C["voile"], C["encre"]), "fait": (C["noir"], C["blanc"])}
+# Statuses must read apart at a glance: to do = white, in progress = blue, at risk = red, blocked = black.
+PILL = {"ok": (C["sauge"], C["encre"]), "cours": ("2F5D8A", C["blanc"]), "risque": ("B3261E", C["blanc"]),
+        "bloque": (C["noir"], C["blanc"]), "afaire": (C["blanc"], C["gris"]), "fait": (C["noir"], C["blanc"])}
 STATUS = {"v": "7E9A6E", "j": "D9B44A", "o": "C9803A", "r": C["bordeaux"]}
 RACI = {"R": (C["noir"], C["blanc"]), "A": (C["bordeaux"], C["blanc"]), "C": (C["sable"], C["encre"]), "I": (C["voile"], C["gris"])}
 HEAT = {0: None, .5: C["e1"], 1: C["sable"]}
@@ -366,7 +367,13 @@ class Deck:
                 tf.word_wrap = True
                 para = tf.paragraphs[0]
                 para.alignment = {"l": PP_ALIGN.LEFT, "c": PP_ALIGN.CENTER, "r": PP_ALIGN.RIGHT}[cell.get("align", "l")]
+                segs = []  # a "\n" inside a cell is a real line break (title then detail, list of actions)
                 for t, o in cell.get("runs", []):
+                    for k, part in enumerate(t.split("\n")):
+                        segs.append((part, o, k > 0))
+                for t, o, brk in segs:
+                    if brk:
+                        para.add_line_break()
                     r = para.add_run()
                     r.text = t
                     rsize, rsp, rcaps = label_style(o.get("size", size), o.get("spacing", 0), o.get("caps", False))
@@ -380,6 +387,11 @@ class Deck:
                     f.color.rgb = rgb(o.get("color", "encre"))
                     if rsp:
                         r._r.get_or_add_rPr().set("spc", str(int(rsp * 100)))
+                    if o.get("link"):  # clickable cell text (ex. a Notion topic)
+                        r.hyperlink.address = o["link"]
+                        plain_link(r)
+                # an empty cell would keep the template's 18 pt line and make its row taller than estimated
+                para._p.get_or_add_endParaRPr().set("sz", str(int(pt_of(size) * 100)))
                 bottom = ("encre", 1.0) if hdr else (cell.get("bline") or ("filet", 0.6))
                 top = cell.get("tline")
                 self._borders(tc, top=top, bottom=bottom)

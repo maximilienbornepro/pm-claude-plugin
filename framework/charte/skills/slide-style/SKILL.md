@@ -1,6 +1,6 @@
 ---
 name: slide-style
-description: Charte de TOUS les livrables du pm-framework rendus en slides 16:9 (HTML du dossier projet et export PPTX) - titres courts, légende explicative sous chaque titre, unités en jours, style noir / ivoire à aplats, logo du client. À appliquer avant de générer ou de modifier n'importe quelle slide ou page de livrable (avancement, sprints, planning, risques, suivi technique, RACI, gates, weekly, CR, agenda, architecture), et quand on demande « fais la slide », « refais le deck », « mets ça au format du dossier projet ».
+description: Charte de TOUS les livrables du pm-framework rendus en slides 16:9 (HTML du dossier projet et export PPTX) - section en petit au-dessus et titre court en dessous, pas de phrase de remplissage, une valeur par cellule, rien d'inventé (To define), unités en jours, style noir / ivoire à aplats, logo du client. À appliquer avant de générer ou de modifier n'importe quelle slide ou page de livrable (avancement, sprints, planning, risques, suivi technique, RACI, gates, weekly, CR, agenda, architecture), et quand on demande « fais la slide », « refais le deck », « mets ça au format du dossier projet ».
 user-invocable: true
 ---
 
@@ -69,36 +69,41 @@ Le titre d'une slide est un **libellé court** qui dit **de quoi** parle la slid
 | Oui | Non |
 |---|---|
 | Planning | « Le front et la recette se chevauchent sur les deux dernières semaines » |
-| État des lieux | « Le projet tient la date, sous réserve de l'API partenaire » |
-| Tableau des états | « 142 tickets : 58 fermés, 9 bloqués dont 6 côté front » |
-| Burn-down du plan | « Au 26/11, il reste 227 jours : la tendance finit le 19/12 » |
+| Roadmap - Critical path | « Critical path to the first go-live » |
+| Governance - RACI | « What each planning line means » |
+| Key terms | « Key terms: Maisons and delivery » |
 
 - 1 à 4 mots, sans verbe, sans chiffre, sans conclusion.
-- Le sur-titre (casse normale, gris) situe la slide : `Section · précision` (« Sprint 3 · du 17 au
-  28 novembre »). Il peut porter une date ou une période, jamais une conclusion.
-- Les slides noires de section portent le nom de la section, en casse normale.
+- **La section en petit au-dessus, le titre court en dessous** (décision du 30/11/2026, remplace « Section -
+  Titre ») : `eyebrow` = nom de la section (« Risks »), `title` = le titre court (« Register »). Le titre ne
+  répète jamais la section. Si le titre est le nom de la section, pas de sur-titre (« Planning » seul).
+  Pas de sur-titre de sommaire (`agenda_eyebrow: ""`).
+- Les slides noires de section portent le nom de la section et son numéro, **jamais de sous-titre** (pas de `sub`,
+  décision du 30/11/2026) ; pas de surtitre de mission (`kicker: ""`).
 - **Casse normale partout** (décision du 26/11/2026) : aucun texte en capitales, ni sur-titre, ni en-tête de
   tableau, ni légende, ni pied de page ; espacement des lettres très léger. Réglage unique : `CAPS` dans
   `framework/lib/slides.py` (PPTX) et la feuille de style de `html_render.py` (HTML).
 
-## 2. Sous le titre : une légende qui explique la slide
+## 2. Pas de phrase de remplissage
 
-Sous chaque titre, un **texte de deux à quatre phrases** qui explique **ce que la slide représente et
-comment la lire** : ce que montrent les axes, les couleurs, les colonnes, d'où viennent les données, à quelle
-date elles sont arrêtées, ce que signifient les repères (aujourd'hui, gel, ouverture).
+**Pas de légende sous le titre par défaut.** Une phrase qui décrit la slide (« The table lists… », « The four
+tiles frame the release… ») n'apporte rien : on la supprime. On garde une ligne sous le titre **seulement**
+si elle porte une information absente de la slide (une réserve, une hypothèse : « Exact calls to confirm
+with the architects »).
 
-- Ton : celui du **CR partenaire** (`generators/partner-report`) - phrases complètes, posées, précises,
-  vouvoiement implicite, aucun jargon non expliqué.
-- **Ne jamais recopier les chiffres** déjà visibles dans la slide (« 142 tickets dont 58 fermés ») : le
-  tableau les donne, la légende dit comment le lire.
-- Pas de conclusion ni d'opinion : ce qui est à retenir se dit à l'oral ou dans le CR.
+Quand une colonne explique quelque chose (contenu d'une gate, ce qui a été fait, situation d'un sujet), on
+écrit **une vraie phrase**, claire, qui dit l'enjeu : jamais une suite de mots séparés par des virgules.
 
-Exemple, tableau des états :
+## 2 bis. Contenu : uniquement ce qui est donné, jamais inventé
 
-> Ce tableau présente, pour chaque pôle, la répartition des tickets de la version 1 selon leur état dans
-> le tracker, arrêtée au jour du comité. La dernière colonne reprend cette répartition en barre, de
-> l'à-faire au fermé, pour comparer les pôles d'un coup d'œil ; la ligne de total couvre l'ensemble du
-> périmètre.
+- Une slide ne contient que ce que l'utilisateur a donné, ce que disent les documents et calls de la mission,
+  ou ce que le plugin définit (gabarits, routines, générateurs). On n'ajoute ni cérémonie, ni rôle, ni
+  risque, ni parade « de bon sens ».
+- Valeur inconnue ou non confirmée : **« To define »** (ou « À définir »), jamais une supposition. Ex. RACI :
+  seules les cases confirmées portent R / A / C / I.
+- Les risques reprennent ceux du document de référence de la mission (ex. weekly du client) et ceux dits en
+  call ; chaque ligne cite sa source et la prochaine étape telle qu'elle est écrite.
+- Pas de noms de personnes dans les leviers ou actions : l'action seule.
 
 ## 3. Unités : toujours des jours
 
@@ -123,8 +128,17 @@ Exemple, tableau des états :
   catégorie (domaine, area, couloir, phase), la slide l'affiche **une seule fois par groupe** (lignes triées
   par catégorie, `"group": true` sur la table du dossier) ; le classeur Excel garde la valeur **sur chaque
   ligne** pour pouvoir filtrer. Une pagination coupe entre deux groupes, jamais au milieu d'un groupe.
-- Dans une cellule, **une ligne par élément**, jamais une énumération à virgules quand les éléments sont
-  des chantiers ou des actions distincts.
+- Dans une cellule, **une seule valeur** : une personne par ligne (jamais « Sunil · Madhuri »), un rôle =
+  son nom seul (« Product owner »), jamais une énumération à virgules de chantiers ou d'actions distincts.
+  Une liste de participants (colonne Who) se sépare par des virgules.
+- Beaucoup de lignes : option `"compact": true` sur la table (lignes resserrées) ; au-delà, deux moitiés
+  côte à côte plutôt que deux slides, un tableau = une slide.
+- **Planning** : une seule slide d'ensemble (toutes les phases de `planning.json`, colonne des phases à
+  gauche, `from_planning.headers: true`), qui remplit la hauteur de la slide ; pas de slides par phase ni de
+  « key dates » ou « delivery phases » qui répètent le Gantt. Vacances en bande, échelle au jour.
+- **Typographie du client partout** : la police du deck de référence du client (ex. Montserrat) s'applique
+  au dossier (`fonts` dans `dossier.json`), aux classeurs Excel (`identity.fonts` du profil), au Gantt Excel
+  (`theme.xlsx_font`) et aux artefacts HTML.
 
 ## 4 bis. Livrables : toujours Excel et PowerPoint
 
