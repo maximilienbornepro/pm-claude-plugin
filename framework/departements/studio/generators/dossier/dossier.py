@@ -67,6 +67,12 @@ class Dossier:
         deck = json.loads(self.json.read_text(encoding="utf-8"))
         if deck.get("base"):  # a focused view: {"base": "dossier.json", "only": [slide ids], "slides": [own slides], ...overrides}
             base = json.loads((self.json.parent / deck["base"]).read_text(encoding="utf-8"))
+            while base.get("base"):  # a meeting deck built on another meeting deck: settings and slides of the whole chain
+                up = json.loads((self.json.parent / base["base"]).read_text(encoding="utf-8"))
+                own = base.get("slides", [])
+                base = {**{k: v for k, v in up.items() if k != "slides"},
+                        **{k: v for k, v in base.items() if k not in ("base", "only", "slides")},
+                        "slides": up.get("slides", []) + own, **({"base": up["base"]} if up.get("base") else {})}
             by_id = {sl.get("id"): sl for sl in base.get("slides", [])}
             by_id.update({sl.get("id"): sl for sl in deck.get("slides", [])})  # meeting decks: own slides, placed by « only »
             missing = [i for i in deck.get("only", []) if i not in by_id]
@@ -79,6 +85,8 @@ class Dossier:
         for sl in deck.get("slides", []):  # Gantt slides drawn from planning.json (kept in sync with the Excel)
             if sl.get("kind") == "gantt" and sl.get("from_planning"):
                 sl["gantt"] = planning_gantt(sl["from_planning"], self.mdir)
+            if sl.get("from_plan1"):  # one-slide planning, dates from planning.json
+                sl["plan1"] = plan1_data(sl["from_plan1"], self.mdir, deck.get("lang", "fr"))
             if sl.get("from_gate"):  # gate slides drawn from gate.yml (GTF gates of the mission)
                 sl.update(gate_slide(sl["from_gate"], self.mdir, deck.get("lang", "fr"),
                                      owner=sl.get("gate_owner", True), dates=sl.get("gate_dates", True),
@@ -92,6 +100,8 @@ class Dossier:
                     sl.update(risk_matrix(sl["from_risks"], self.mdir, deck.get("lang", "fr")))
                 else:
                     sl["table"] = risks_table(sl["from_risks"], self.mdir, deck.get("lang", "fr"))
+            if sl.get("from_design_blocks"):  # design per House in 4 blocks (stakeholders)
+                sl["blocks4"] = design_blocks(sl["from_design_blocks"], self.mdir, deck.get("lang", "fr"))
             if sl.get("from_design"):  # design tracker: one row per House, one column per step (mockups, components)
                 sl["table"] = design_table(sl["from_design"], self.mdir, deck.get("lang", "fr"))
             if sl.get("from_deliverables"):  # project deliverables and their status from deliverables.yml
@@ -121,6 +131,15 @@ class Dossier:
                 sl["table"] = technical_table(sl["from_technical"], self.mdir, deck.get("lang", "fr"))
                 if not sl["table"]["rows"]:
                     sl["_drop"] = True  # more pages declared than needed: the slide is left out
+            if sl.get("from_rida"):  # decisions / information of the RIDA tabs (rida.yml), word for word
+                if sl.get("kind") == "cards":  # same lines as the table, shown as cards
+                    sl["cards"] = rida_table({**sl["from_rida"], "cards": True}, self.mdir, deck.get("lang", "fr"))["cards"]
+                    if not sl["cards"]:
+                        sl["_drop"] = True
+                else:
+                    sl["table"] = rida_table(sl["from_rida"], self.mdir, deck.get("lang", "fr"))
+                    if not sl["table"]["rows"]:
+                        sl["_drop"] = True
             if sl.get("from_scope"):  # scope from office-templates.json (same source as Scope_<tag>.xlsx)
                 sl["table"] = scope_table(sl["from_scope"], self.mdir, deck.get("lang", "fr"))
             if sl.get("table", {}).get("group"):  # category shown once per group on slides (Excel keeps it on every row)
@@ -284,6 +303,51 @@ def planning_strip(spec, mdir, lang="en"):
     today = dt.date.today()
     return {"items": out, "sprints": sps, "today": f(today) if start <= today <= end else None,
             "today_label": today.strftime("%d/%m")}
+
+
+def plan1_data(spec, mdir, lang="en"):
+    """One-slide planning: one row per stream or House, bars and milestones labelled in place. Dates come from
+    planning.json when an item refers to a planning id (« P-… »), so the slide follows the planning.
+    spec: {"window": [a, z], "rows": [{"l", "l_fr", "items": [{"type", "a", "b", "d", "lab", "lab_fr", "pos", "tone"}]}]}"""
+    data = json.loads((Path(mdir) / spec.get("file", "planning.json")).read_text(encoding="utf-8"))
+    by = {it.get("id"): it for ln in data.get("lanes", []) for r in ln.get("rows", []) for it in r}
+    fr = str(lang).startswith("fr")
+    D = lambda v: dt.date.fromisoformat(str(v))  # noqa: E731
+
+    def when(v, end=False):
+        if isinstance(v, str) and v in by:
+            it = by[v]
+            v = it.get("end" if end else "start") or it.get("date")
+        return D(v)
+    A, Z = D(spec["window"][0]), D(spec["window"][1])
+    span = (Z - A).days
+    f = lambda d: round((d - A).days / span, 4)  # noqa: E731
+    sprints = [it for ln in data.get("lanes", []) if ln.get("role") == "sprints" or ln.get("name") == "Sprints"
+               for r in ln.get("rows", []) for it in r if it.get("type") == "bar"]
+    sps = [{"a": max(0, f(D(sp["start"]))), "b": min(1, f(D(sp["end"]) + dt.timedelta(days=1))), "label": sp.get("label", "")}
+           for sp in sprints if D(sp["end"]) >= A and D(sp["start"]) <= Z]
+    months, m = [], dt.date(A.year, A.month, 1)
+    while m <= Z:
+        if m >= A:
+            months.append({"x": f(m), "label": m.strftime("%b") if not fr else ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."][m.month - 1]})
+        m = dt.date(m.year + (m.month == 12), m.month % 12 + 1, 1)
+    rows = []
+    for r in spec["rows"]:
+        items = []
+        for it in r.get("items", []):
+            o = {"type": it.get("type", "dot"), "pos": it.get("pos", "r"), "tone": it.get("tone", "team")}
+            if o["type"] in ("bar", "tbc"):
+                a, b = when(it["a"]), when(it["b"], end=True)
+                o.update(a=f(a), b=f(b + dt.timedelta(days=1)), da=a.strftime("%d/%m"), db=b.strftime("%d/%m"))
+            else:
+                d = when(it["d"], end=True)
+                o.update(x=f(d), d=d.strftime("%d/%m"))
+            lab = (it.get("lab_fr") if fr else None) or it.get("lab", "")
+            o["lab"] = lab.format(d=o.get("d", ""), a=o.get("da", ""), b=o.get("db", ""))
+            items.append(o)
+        rows.append({"l": (r.get("l_fr") if fr else None) or r["l"], "items": items, "sep": r.get("sep", False)})
+    today = dt.date.today()
+    return {"rows": rows, "sprints": sps, "months": months, "today": f(today) if A <= today <= Z else None, "fr": fr}
 
 
 def planning_gantt(spec, mdir):
@@ -493,6 +557,25 @@ def scope_table(spec, mdir, lang):
     """spec: {"part": 1, "per": 7} -> one page of the scope (Area, Requirement, Description, Scope)."""
     lg = "fr" if str(lang).startswith("fr") else "en"
     rows = json.loads((Path(mdir) / "office-templates.json").read_text(encoding="utf-8")).get("scope", [])
+    if spec.get("view") == "summary":  # one line per area: what is in V1, what is not (and when), what is validated
+        areas = []
+        for r in rows:
+            a = _tr(r, "domaine", lg)
+            if a not in areas:
+                areas.append(a)
+        h = (["Domaine", "Dans le périmètre V1", "Hors V1", "Validés"] if lg == "fr" else ["Area", "In scope V1", "Not in V1", "Validated"])
+        out = []
+        for a in areas:
+            rs = [r for r in rows if _tr(r, "domaine", lg) == a]
+            inn = [r for r in rs if r.get("perimetre") == "In scope"]
+            outr = [r for r in rs if r not in inn]
+            val = sum(1 for r in rs if str(r.get("valide", "")).startswith("Validated"))
+            def lab(r):
+                v = r.get("version")
+                return _tr(r, "exigence", lg) + (f" ({v})" if v and v not in ("-", "V1") else "")
+            out.append([{"t": a, "muted": True}, ", ".join(_tr(r, "exigence", lg) for r in inn) or "-",  # one line per area: fits one slide
+                        ", ".join(lab(r) for r in outr) or "-", f"{val} / {len(rs)}"])
+        return {"cols": [{"h": a_, "w": b_} for a_, b_ in zip(h, [.15, .4, .33, .12])], "rows": out, "compact": True}
     per, part = int(spec.get("per", 7)), int(spec.get("part", 1))
     h = ["Domaine", "Besoin", "Description", "Périmètre"] if lg == "fr" else ["Area", "Requirement", "Description", "Scope"]
     w = [.12, .2, .5, .18]
@@ -522,6 +605,7 @@ ISSUE_STATUS = {"done": ("ok", "Done", "Fait"), "in_progress": ("cours", "In pro
                 "at_risk": ("risque", "At risk", "À risque"), "blocked": ("bloque", "Blocked", "Bloqué"),
                 "to_present": ("afaire", "To present", "À présenter"), "presented": ("cours", "Presented", "Présenté"),
                 "in_correction": ("cours", "In correction", "En correction"),
+          "design_done": ("cours", "Design done", "Design fait"),
                 "components_in_correction": ("cours", "Components in correction", "Composants en correction"),
                 "partially_validated": ("cours", "Partially validated", "Validé partiellement"),
                 "validated": ("ok", "Validated", "Validé"), "components_available": ("ok", "Components available", "Composants disponibles"), "cancelled": ("afaire", "Cancelled", "Annulé")}
@@ -572,7 +656,7 @@ def _issues_table(spec, items, late, lg):
     else:
         page = items[(part - 1) * per: part * per]
     for it in page:  # every text comes from the workbook as it is: title, area, sub-area, description
-        p, en, frs = ISSUE_STATUS.get(it.get("status"), ("cours", it.get("status", ""), it.get("status", "")))
+        p, en, frs = _status_cell(it, ISSUE_STATUS, lg)
         area, sub, sub2 = (_tr(it, k, lg).replace("\\n", "\n") for k in ("area", "sub", "sub2"))
         subcell = "\n".join([t for t in (sub, sub2) if t])  # on every row: the list is sorted by date, not grouped
         desc = _tr(it, "desc", lg).replace("\\n", "\n").strip()
@@ -633,6 +717,28 @@ def kpi_data(spec, mdir, lang):
     keys = sorted(weeks)
     vel = [{"w": f"S{w}", "mon": dt.date.fromisocalendar(y, w, 1).isoformat(), "v": weeks[k] - (weeks[keys[i - 1]] if i else 0),
             "partial": k == keys[-1] and day.weekday() < 4} for i, k in enumerate(keys) for y, w in [k]]
+    # Where the build tickets stand after development, one point per relevé with the status of each ticket:
+    # dev done, then QA, then staging, then done. A ticket counts for a stage when it is at that stage or beyond.
+    # KORE workflow (Jira, 10/12): ... DEV DONE -> READY TO QA -> ... -> Terminé
+    FINAL = ("TERMINÉ", "DONE", "CLOSED", "FERMÉ")
+    def rank(st):
+        s = str(st or "").upper()
+        if s in FINAL:
+            return 4
+        if any(k in s for k in ("STAGING", "STG", "UAT", "PROD")):
+            return 3
+        if "QA" in s or s in ("TESTING", "TO BE VALIDATED", "IN TEST", "TEST"):
+            return 2
+        if s == "DEV DONE":
+            return 1
+        return 0
+    curve = []
+    for sn in hist["snapshots"]:
+        tk = [t for t in (sn.get("tickets") or []) if t.get("phase") not in (None, "", "OPS") and t.get("st") != "Rejeté"]
+        if tk:
+            r = [rank(t.get("st")) for t in tk]
+            curve.append({"d": sn["date"], "scope": len(tk), "dev": sum(1 for x in r if x >= 1), "qa": sum(1 for x in r if x >= 2),
+                          "stg": sum(1 for x in r if x >= 3), "fin": sum(1 for x in r if x >= 4)})
     T = snap.get("tickets") or []
     bugs = [t for t in T if (t.get("type") or "").lower() in ("bug", "défaut", "defect")]
     stories = [t for t in T if t.get("type") == "Story"]
@@ -641,6 +747,11 @@ def kpi_data(spec, mdir, lang):
     def env(pid):  # where the phase can be tested: the « DEV DONE tickets made available on Dev test » action
         n = pid[1:]
         a = next((x for x in dl if x.get("sub") == f"Phase {n}" and str(x.get("name", "")).startswith("DEV DONE")), None)
+        if a is None:  # one line per phase (since 13/12): available once the line reached « On Dev test »
+            ln = next((x for x in dl if x.get("sub") == f"Phase {n}" and x.get("steps")), None)
+            if ln is not None:
+                import action_status as AS
+                a = dict(ln, status="done" if AS.reached(ln, "On Dev test") else "to_do")
         stg = items.get("P-015")
         if stg and day >= D(stg["date"]):
             return ("STG Live", True)
@@ -726,13 +837,29 @@ def kpi_data(spec, mdir, lang):
     return {"fr": fr, "qa": qa, "areas": areas, "releases": rel, "freeze": freeze, "part": spec.get("part", "all"), "build_end": end.isoformat(), "day": day.isoformat(), "tot": tot, "done": done, "last7": last7, "need": need,
             "end": end.strftime("%d/%m"), "bugs": len(bugs), "bugs_open": sum(1 for t in bugs if t.get("state") != "done"),
             "stories": (sum(1 for t in stories if t["state"] == "done"), len(stories)),
-            "tasks": (sum(1 for t in tasks if t["state"] == "done"), len(tasks)), "phases": phases, "vel": vel,
+            "tasks": (sum(1 for t in tasks if t["state"] == "done"), len(tasks)), "phases": phases, "vel": vel, "curve": curve,
+            "fin": curve[-1]["fin"] if curve else None, "devdone": curve[-1]["dev"] if curve else None,
             "houses": houses, "sprints": sprints, "ms": ms, "stg": stg, "uat_sessions": spec.get("uat_sessions", []),
             "window": (spec.get("start", "2026-11-23"), spec.get("end", "2027-03-21"))}
 
 
-def yamlmin_items(p):
-    return _yaml(Path(p).read_text(encoding="utf-8")).get("items", [])
+def yamlmin_items(p, virtual=False):
+    """Actions of deliverables.yml, statuses normalised (lines with their own steps, see lib/action_status.py)."""
+    import action_status as AS
+    return AS.normalize(_yaml(Path(p).read_text(encoding="utf-8")).get("items", []), virtual=virtual)
+
+
+def deliv_by_id(mdir, file="deliverables.yml"):
+    """{id: action}, with the virtual design steps (<id>#mock, <id>#comp, <id>#spec) of the one-line-per-topic actions."""
+    return {it.get("id"): it for it in yamlmin_items(Path(mdir) / file, virtual=True)}
+
+
+def _status_cell(it, table, lg):
+    """(pill, en, fr) of an action: its own label when the line has its own steps, else the table of codes."""
+    import action_status as AS
+    if "status_label" in it:
+        return AS.pill(it), it["status_label"], it["status_fr"]
+    return table.get(it.get("status"), ("cours", it.get("status", ""), it.get("status", "")))
 
 
 def deliverables_table(spec, mdir, lang):
@@ -740,8 +867,7 @@ def deliverables_table(spec, mdir, lang):
     a House, an environment type, a test type), Deliverable, Owner, Due, Status. Area and sub-area are shown once
     per group on the page."""
     lg = "fr" if str(lang).startswith("fr") else "en"
-    data = _yaml((Path(mdir) / spec.get("file", "deliverables.yml")).read_text(encoding="utf-8"))
-    items = data.get("items", [])
+    items = yamlmin_items(Path(mdir) / spec.get("file", "deliverables.yml"))
     has_sub = any(it.get("sub") for it in items)
     per, part = int(spec.get("per", 11)), int(spec.get("part", 1))
     late = set()
@@ -765,7 +891,18 @@ def deliverables_table(spec, mdir, lang):
     if spec.get("only") in ("upcoming", "to_date", "late", "week"):  # what the weekly reads (livrables/upcoming.py)
         U = _upcoming_mod()
         hz = 6 - dt.date.today().weekday() if spec["only"] == "week" else int(spec.get("horizon", 14))  # week: today to Sunday
-        c = U.classify(items, horizon=hz, lg=lg)
+        if spec.get("use_revised"):  # sort on the current target (revised date when set), the baseline stays shown in the row
+            orig = {}
+            def _cur(it):
+                rv = str(it.get("revised") or "")
+                cp = dict(it, due=rv) if re.fullmatch(r"\d{1,2}/\d{1,2}", rv.strip()) else dict(it)
+                orig[id(cp)] = it
+                return cp
+            c = U.classify([_cur(it) for it in items], horizon=hz, lg=lg)
+            for k in ("late", "soon"):
+                c[k] = [(d_, orig[id(it)]) for d_, it in c[k]]
+        else:
+            c = U.classify(items, horizon=hz, lg=lg)
         if spec["only"] in ("upcoming", "late", "week"):  # late, then due within the horizon (late only / this week only)
             late = {id(it) for _, it in c["late"]}
             soon = {id(it) for _, it in c["soon"]}
@@ -793,6 +930,7 @@ def deliverables_table(spec, mdir, lang):
           # design stages: where a House's mock-ups stand
           "to_present": ("afaire", "To present", "À présenter"), "presented": ("cours", "Presented", "Présenté"),
           "in_correction": ("cours", "In correction", "En correction"),
+          "design_done": ("cours", "Design done", "Design fait"),
           "partially_validated": ("cours", "Partially validated", "Validé partiellement"),
           "validated": ("ok", "Validated", "Validé"), "components_available": ("ok", "Components available", "Composants disponibles"), "cancelled": ("afaire", "Cancelled", "Annulé")}
     fr_map = {"To define": "À définir", "To confirm": "À confirmer", "Before QA": "Avant la QA", "Mid-Dec": "Mi-décembre",
@@ -800,7 +938,7 @@ def deliverables_table(spec, mdir, lang):
     tx = (lambda v: fr_map.get(v, v)) if lg == "fr" else (lambda v: v)  # noqa: E731
     out, prev = [], (None, None, None)
     for it in items[(part - 1) * per: part * per]:
-        p, en, fr = st.get(it.get("status"), ("cours", it.get("status", ""), it.get("status", "")))  # the real status, always
+        p, en, fr = _status_cell(it, st, lg)  # the real status, always
         area, sub, sub2 = (_tr(it, k, lg).replace("\\n", "\n") for k in ("area", "sub", "sub2"))  # "\n" in the yml = line break
         row = [{"t": area, "muted": True}]
         if has_sub:  # sub-area once per group, then the optional sub-sub-area (a lot, a step) when it changes
@@ -823,16 +961,69 @@ def deliverables_table(spec, mdir, lang):
     return {"cols": [{"h": a, "w": b} for a, b in zip(h, w)], "rows": out, "group": True, **({"compact": True} if spec.get("compact") else {}), **({"dense": True} if spec.get("dense") else {})}
 
 
+def design_blocks(spec, mdir, lang):
+    """Same spec as from_design ({"houses": {House: [lot 1 mockups, lot 1 components, lot 2 mockups, lot 2 components,
+    specifications]}, "extra": [Flows...], "names": {House: full name}}) -> one block per House, its steps sorted in three
+    groups: validated, with the House (presented, validation expected), still to come. Read from deliverables.yml."""
+    fr = str(lang).startswith("fr")
+    items = deliv_by_id(mdir)
+    today = dt.date.today()
+    steps = (["Maquettes lot 1", "Composants lot 1", "Maquettes lot 2", "Composants lot 2", "Spécifications"] if fr else
+             ["Lot 1 mockups", "Lot 1 components", "Lot 2 mockups", "Lot 2 components", "Specifications"])
+    ok = ("done", "validated", "components_available")
+    house_side = ("presented", "design_done", "partially_validated", "in_correction")
+
+    def as_date(v):
+        m = re.fullmatch(r"(\d{1,2})/(\d{1,2})", str(v or "").strip())
+        if not m:
+            return None
+        cands = [dt.date(y, int(m.group(2)), int(m.group(1))) for y in (today.year - 1, today.year, today.year + 1)]
+        return min(cands, key=lambda x: abs((x - today).days))
+    labels = {"ok": "Validé" if fr else "Validated", "house": "En attente de validation" if fr else "Awaiting validation",
+              "todo": "À venir" if fr else "To come"}
+    out = []
+    for house, ids in spec["houses"].items():
+        g = {"ok": [], "house": [], "todo": []}
+        for ex in spec.get("extra", []):  # flows shown in Figma: a cell, not an action
+            c = (ex.get("cells") or {}).get(house) or {}
+            t = c.get("t_fr" if fr else "t", "")
+            key = "ok" if c.get("tag") == "ok" else "house" if t else "todo"
+            g[key].append({"t": ex.get("h_fr" if fr else "h", ""), "d": "" if key == "ok" else t.split("\n", 1)[-1] if "\n" in t else ""})
+        for n, i in enumerate(ids):
+            it = items.get(i)
+            if not it or it.get("status") == "cancelled":
+                continue
+            st = it.get("status"); raw = str(it.get("revised") or it.get("due") or ""); d = as_date(raw)
+            key = "ok" if st in ok else "house" if st in house_side else "todo"
+            late = bool(d and d < today and key != "ok")
+            if key == "ok":
+                when = ""
+            elif not d:
+                when = "date à définir" if fr else "date to define"
+            elif key == "house":
+                when = (f"validation attendue le {raw}" if fr else f"validation expected {raw}")
+            else:
+                when = (f"attendu le {raw}" if fr else f"expected {raw}")
+            if late:
+                when += " (en retard)" if fr else " (late)"
+            g[key].append({"t": steps[n] if n < len(steps) else it.get("name", ""), "d": when, "late": late})
+        out.append({"name": (spec.get("names") or {}).get(house, house),
+                    "groups": [{"key": k, "label": labels[k], "items": g[k], "empty": "Rien encore" if fr else "Nothing yet"}
+                               for k in ("ok", "house", "todo")]})
+    return {"houses": out}
+
+
 def design_table(spec, mdir, lang):
     """spec: {"houses": {"YSL": ["D-001", "D-126", "D-002", "D-127"], ...}, "lots": {"1": "...", "2": "..."}} -> one row per
     House, one column per step (lot 1 mockups, lot 1 components, lot 2 mockups, lot 2 components). Each cell reads the
     action in deliverables.yml: its status and its date (revised, else due); a date passed on an unfinished step is flagged."""
     lg = "fr" if str(lang).startswith("fr") else "en"
-    items = {it.get("id"): it for it in _yaml((Path(mdir) / "deliverables.yml").read_text(encoding="utf-8")).get("items", [])}
+    items = deliv_by_id(mdir)
     st = {"done": ("ok", "Done", "Fait"), "in_progress": ("cours", "In progress", "En cours"), "to_do": ("afaire", "To do", "À faire"),
           "at_risk": ("risque", "At risk", "À risque"), "blocked": ("bloque", "Blocked", "Bloqué"),
           "to_present": ("afaire", "To present", "À présenter"), "presented": ("cours", "Presented", "Présenté"),
           "in_correction": ("cours", "In correction", "En correction"),
+          "design_done": ("cours", "Design done", "Design fait"),
           "partially_validated": ("cours", "Partially validated", "Validé partiellement"),
           "validated": ("ok", "Validated", "Validé"), "components_available": ("ok", "Available", "Disponibles"), "cancelled": ("afaire", "Cancelled", "Annulé")}
     finished = ("done", "validated", "components_available", "cancelled")
@@ -854,22 +1045,64 @@ def design_table(spec, mdir, lang):
         d = as_date(raw)
         when = raw if d else ("date à définir" if lg == "fr" else "date to define")
         late = d and d < today and it.get("status") not in finished
+        comp = str(it.get("sub2", "")).lower().startswith("component")
+        lab = fr if lg == "fr" else en
+        if str(it.get("sub2", "")).lower().startswith("specification") and it.get("status") == "to_do":
+            lab = "Pas encore présentées" if lg == "fr" else "Not presented yet"
+        # say what the date is: a validation (or delivery) expected on that day, or the day it was done
         if it.get("status") in finished:
-            txt = f"{fr if lg == 'fr' else en}, {when}"
+            what = (f"dans Figma depuis le {raw}" if comp else f"le {raw}") if lg == "fr" else (f"in Figma since {raw}" if comp else f"on {raw}")
+        elif not d:
+            what = "date à définir" if lg == "fr" else "date to define"
+        elif lg == "fr":
+            what = (f"attendus dans Figma le {raw}" if comp else f"validation attendue le {raw}")
         else:
-            txt = f"{fr if lg == 'fr' else en}, {when}" + ((" (en retard)" if lg == "fr" else " (late)") if late else "")
+            what = (f"expected in Figma on {raw}" if comp else f"validation expected on {raw}")
+        base = str(it.get("due") or "")
+        moved = as_date(base) and base != raw and it.get("status") not in finished  # a revised date: say it was planned earlier
+        if moved:
+            what += f" (initialement le {base})" if lg == "fr" else f" (initially {base})"
+        txt = f"{lab}\n{what}" + ((" (en retard)" if lg == "fr" else " (late)") if late else "")
         return {"tag": "risque" if late else p, "t": txt}
     h = (["Maison", "Maquettes lot 1", "Composants lot 1", "Maquettes lot 2", "Composants lot 2"] if lg == "fr" else
          ["House", "Lot 1 mockups", "Lot 1 components", "Lot 2 mockups", "Lot 2 components"])
+    # column headers can name what the lot feeds, e.g. "Maquettes lot 1\nsprint TB201, depuis le 04/12"
+    for k, v in (spec.get("headers_fr" if lg == "fr" else "headers") or {}).items():
+        h[int(k)] = v
     lots = spec.get("lots_fr" if lg == "fr" else "lots", {})
     rows = []
     if lots:
         rows.append([{"t": "Contenu" if lg == "fr" else "Content", "muted": True},
                      {"t": lots.get("1", ""), "muted": True}, {"t": "", "muted": True},
                      {"t": lots.get("2", ""), "muted": True}, {"t": "", "muted": True}])
+    if any(len(ids) > 4 for ids in spec["houses"].values()):  # 5th action per House: functional specifications validated
+        h.append("Spécifications" if lg == "fr" else "Specifications")
+        for r in rows:
+            r.append({"t": spec.get("specs_note_fr" if lg == "fr" else "specs_note", ""), "muted": True})
     for house, ids in spec["houses"].items():
         rows.append([f"**{house}**"] + [cell(i) for i in ids])
-    return {"cols": [{"h": a, "w": b} for a, b in zip(h, [.12, .22, .22, .22, .22])], "rows": rows, "compact": True}
+    w = [.12, .22, .22, .22, .22] + [.18] * (len(h) - 5)
+    # optional columns not driven by an action (flows shown in Figma, specifications...): {"h", "h_fr", "pos": "first"|"last",
+    # "cells": {House: {"tag": .., "t": .., "t_fr": ..}}}
+    for ex in spec.get("extra", []):
+        at = 1 if ex.get("pos") == "first" else len(h)
+        h.insert(at, ex.get("h_fr" if lg == "fr" else "h", ""))
+        for r in rows:
+            if r and isinstance(r[0], dict) and r[0].get("muted"):
+                r.insert(at, {"t": ex.get("content_fr" if lg == "fr" else "content", ""), "muted": True}); continue
+            house = str(r[0]).strip("*")
+            c = dict(ex.get("cells", {}).get(house, {}))
+            if lg == "fr" and "t_fr" in c:
+                c["t"] = c["t_fr"]
+            c.pop("t_fr", None)
+            r.insert(at, c or {"t": "", "muted": True})
+        w.insert(at, .16)
+    tot = sum(w)
+    cols = []
+    for a, b in zip(h, w):  # "title\nsprint ..." -> the second line is highlighted under the column title
+        t1, _, t2 = str(a).partition("\n")
+        cols.append({"h": t1, "w": b / tot, **({"h2": t2, "hfill": "E9DFD1"} if t2 else {})})
+    return {"cols": cols, "rows": rows, "compact": True}
 
 
 TECH_STATUS = {"decided": ("ok", "Decided", "Acté"), "under_control": ("ok", "Under control", "Sous contrôle"),
@@ -887,7 +1120,7 @@ def technical_table(spec, mdir, lang):
     if spec.get("ids"):  # a meeting deck shows only the topics on its agenda, same format, in the given order
         by = {it.get("id"): it for it in items}
         items = [by[i] for i in spec["ids"] if i in by]
-    cap = float(spec.get("weight", 7))
+    cap = float(spec.get("weight", 6))  # 7 overflowed the footer when the situations run on three lines
     pages, cur, w = [], [], 0.0
     for it in items:
         txt = _tr(it, "situation", lg).replace("\\n", "\n")
@@ -898,6 +1131,18 @@ def technical_table(spec, mdir, lang):
     if cur:
         pages.append(cur)
     page = pages[int(spec.get("page", 1)) - 1] if int(spec.get("page", 1)) <= len(pages) else []
+    if spec.get("layout") == "issues":  # one precise problem per row: topic + one-line situation, its impact, the next step
+        h = (["Domaine", "Sujet", "Statut", "Impact", "Prochaine étape", "Échéance"] if lg == "fr" else
+             ["Area", "Topic", "Status", "Impact", "Next step", "Due"])
+        w_ = [.1, .3, .1, .21, .2, .09]
+        rows = []
+        for it in page:
+            p, en, fr = TECH_STATUS.get(it.get("status"), ("cours", it.get("status", ""), it.get("status", "")))
+            f = lambda k: _tr(it, k, lg).replace("\\n", "\n")  # noqa: E731
+            # status as a coloured dot + bold text, like the design slide: no coloured block
+            rows.append([{"t": f("domain"), "muted": True}, f"**{f('topic')}**\n{f('situation')}",
+                         {"tag": p, "t": fr if lg == "fr" else en}, f("impact"), f("lever"), f("due")])
+        return {"cols": [{"h": a, "w": b} for a, b in zip(h, w_)], "rows": rows, "group": True, "compact": True}
     h = (["Domaine", "Sujet", "Statut", "Situation", "Levier", "Échéance"] if lg == "fr" else
          ["Domain", "Topic", "Status", "Situation", "Lever", "Due"])
     w_ = [.1, .13, .1, .37, .22, .08]
@@ -908,6 +1153,65 @@ def technical_table(spec, mdir, lang):
         rows.append([{"t": f("domain"), "muted": True}, {"t": f("topic")}, {"pill": p, "t": fr if lg == "fr" else en},
                      f("situation"), f("lever"), f("due")])
     return {"cols": [{"h": a, "w": b} for a, b in zip(h, w_)], "rows": rows, "group": True, "compact": True}
+
+
+def rida_table(spec, mdir, lang):
+    """spec: {"type": "D" | "I", "status": ["Decided"], "days": 7, "page": 1, "weight": 7, "ids": [...]} -> one page of the
+    Decisions or Information tab (rida.yml), the text exactly as in the file: ID, title + description, date, owner, linked
+    actions. « days »: only the lines whose date (or added date) falls in the last n days. Pages cut by weight."""
+    lg = "fr" if str(lang).startswith("fr") else "en"
+    items = [it for it in _yaml((Path(mdir) / "rida.yml").read_text(encoding="utf-8")).get("items", [])
+             if it.get("type") == spec.get("type", "D")]
+    def day(v):
+        m = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", str(v or ""))
+        return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
+    if spec.get("ids"):
+        by = {it.get("id"): it for it in items}
+        items = [by[i] for i in spec["ids"] if i in by]
+    if spec.get("status"):
+        items = [it for it in items if it.get("status") in spec["status"]]
+    if spec.get("days") or spec.get("since"):  # « since »: a fixed day (dd/mm/yyyy), e.g. the previous meeting
+        since = day(spec["since"]) if spec.get("since") else dt.date.today() - dt.timedelta(days=int(spec["days"]))
+        items = [it for it in items if (day(it.get("date")) or day(it.get("added")) or since) >= since]
+    items.sort(key=lambda it: (day(it.get("date")) or day(it.get("added")) or dt.date.max, it.get("id", "")))
+    if spec.get("cards"):  # one card per line: title, description, date; « per » cards a page
+        per = int(spec.get("per", 6)); n = int(spec.get("page", 1))
+        page = items[(n - 1) * per:n * per]
+        cards = []
+        for it in page:
+            d0 = str((it.get("date") if day(it.get("date")) else it.get("added", "")) or "")[:5]
+            chg = d0  # the date only: the linked actions stay in the table version and the workbook
+            cards.append({"t": it.get("name", ""), "d": it.get("desc", ""), "change": chg})
+        return {"cards": cards, "rows": cards}
+    brief = bool(spec.get("brief"))  # macro view for a steering audience: the title only, no description, no linked actions
+    cap = float(spec.get("weight", 12.5))
+    pages, cur, w = [], [], 0.0
+    for it in items:
+        rw = 1 if brief else 1 + len(str(it.get("desc", ""))) / 230
+        if cur and w + rw > cap:
+            pages.append(cur); cur, w = [], 0.0
+        cur.append(it); w += rw
+    if cur:
+        pages.append(cur)
+    n = int(spec.get("page", 1))
+    page = pages[n - 1] if n <= len(pages) else []
+    isd = spec.get("type", "D") == "D"
+    if brief:
+        h = (["Décision" if isd else "Information", "Date", "Porteur"] if lg == "fr" else
+             ["Decision" if isd else "Information", "Date", "Owner"])
+        w_ = [.66, .12, .22]
+        rows = [[f"**{it.get('name', '')}**", str((it.get("date") if day(it.get("date")) else it.get("added", "")) or "")[:5],
+                 it.get("owner", "")] for it in page]
+        return {"cols": [{"h": a, "w": b} for a, b in zip(h, w_)], "rows": rows}
+    h = (["ID", "Décision" if isd else "Information", "Date", "Porteur", "Actions liées"] if lg == "fr" else
+         ["ID", "Decision" if isd else "Information", "Date", "Owner", "Linked actions"])
+    w_ = [.07, .6, .09, .13, .11]
+    rows = []
+    for it in page:
+        d0 = it.get("date") if day(it.get("date")) else it.get("added", "")
+        rows.append([{"t": it.get("id", ""), "muted": True}, f"**{it.get('name', '')}**\n{it.get('desc', '')}",
+                     str(d0 or "")[:5], it.get("owner", ""), {"t": it.get("linked", ""), "muted": True}])
+    return {"cols": [{"h": a, "w": b} for a, b in zip(h, w_)], "rows": rows, "compact": True}
 
 
 def _phases_mod():

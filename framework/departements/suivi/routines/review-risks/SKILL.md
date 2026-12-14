@@ -95,3 +95,10 @@ Le registre actualisé (Markdown) dans la conversation, puis ce qui a été écr
 - Elle ne modifie pas le tracker de suivi ni une autre page.
 - Elle n'écrit pas le fichier Office sans confirmation en séance, et jamais s'il a été touché le jour
   même.
+
+## Ce qui entre dans le registre des risques
+
+Rien n'y est ajouté de façon automatique, et jamais à partir d'un message Teams : un nouveau risque vient d'une demande
+de l'utilisateur ou d'un compte rendu de réunion qu'il a validé, proposé d'abord en séance. Le registre reste court :
+les risques voisins sont regroupés en une seule ligne (titre, mitigation, détail réécrits), un risque dépassé ou
+fermé en sort, et tout texte nouveau ou réécrit passe par `framework/lib/gpt_rewrite.py actions` avant publication.

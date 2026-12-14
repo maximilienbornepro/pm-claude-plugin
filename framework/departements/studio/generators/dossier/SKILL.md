@@ -104,3 +104,38 @@ Fiche au clic du planning HTML : panneau latéral (activité, dates, environneme
 Situation technique : `from_technical: {"page": n}` lit `technical.yml` (domaine, sujet, statut, situation, levier,
 échéance) et découpe les pages par poids (une situation à puces compte plus) ; déclarer plus de pages que
 nécessaire, les pages vides sont retirées du deck.
+
+## Charte couture (`couture.py`) : deck de point projet
+
+Rendu PPTX direct (python-pptx), charte L1 « couture » : slides blanches, sans-serif fin, filets noirs, petites
+capitales espacées, aplats gris, rouge seulement pour ce qui est en retard ou bloquant. Source :
+`profiles/<mission>/dossier/<deck>.json`, puis :
+
+```bash
+python3 framework/departements/studio/generators/dossier/couture.py <mission> --deck <deck>.json --pptx <sortie>.pptx --today AAAA-MM-JJ
+```
+
+Version française : `framework/lib/pptx_translate.py EN.pptx FR.pptx` (OPENAI_API_KEY en variable d'environnement,
+jamais dans un fichier), puis relecture du rendu. Tout texte nouveau passe d'abord par `framework/lib/gpt_rewrite.py`.
+
+Types de slide (`kind`), avec leurs clés principales :
+
+| kind | Usage | Clés |
+|---|---|---|
+| `cover` | Couverture ; `brand: true` = charte client (photo, logo, Montserrat) | `title`, `sub`, `owner`, `brand` |
+| `contents` | Agenda, calculé depuis les slides jusqu'au `divider` ; `toc: false` exclut une slide | - |
+| `divider` | Intercalaire « Appendix » (charte client si `brand`) | `brand` |
+| `staffing` | Organisation en tuiles, avatars, `grid` pour une colonne pleine hauteur | `rows[{area, owner, teams, tag}]`, `grid` |
+| `upcoming` | Fait la semaine passée et à venir, une ligne par jalon avec porteur | `items[{d, t, ctx, who, done}]` |
+| `houses` | Options d'ordre de go-live : numéro, pilule de statut, ordre en clair, perspectives, encart risque, points ouverts | `options[{houses, state, tag, h, seq, t}]`, `reasons`, `risk_h`, `risk`, `open` |
+| `design_lots` | Design par Maison : 2 lots (design détaillé, composants), specs, pilule de date sous le logo (rouge si en retard), bandeau « To unblock » en gros | `override`, `targets{house: [texte, late]}`, `unblock: [gros, détail]` |
+| `build_phases` | Avancement par phase en 4 cartes : barre globale (dev + QA), Développement et QA à gauche, Dev test et STG Live à droite, encart « To watch » avec une ou deux lignes de dépendances par Maison | `phases{P1: {name, sprint, scope, on_devtest, soon, stg, dev_done, qa_pct, qa_label}}`, `okta{label, text, sub, houses[{h, rows[[nom, st, texte]]}]}` |
+| `progress_rows` | Chantiers principaux : barre, état, colonne risque (On track / To watch / At risk, picto) | `rows[{group} ou {name, pct, state, note, risk}]` |
+| `envplan` | Gantt au jour (`days: true`), une ligne par sujet, puis encarts par environnement avec pastilles : en place, attendu, « ! » manquant, rouge ouvert ; légende à côté du titre avec `legend_top` | `lanes`, `cards[{h, sub, rows[{s, t, d}]}]`, `lane_h`, `card_row`, `card_top` |
+| `house_agenda` | Démos et formations : un encart « All Houses » puis un par paire de Maisons (logos), l'intitulé d'abord puis la date en gras | `groups[{title, logos, sub, rows[{k, t, d, h, sub, st}]}]`, `band` |
+| `focus` | Tuiles colorées (une rouge pâle par alerte) : grand chiffre, phrase, puces « gras + détail » ; sert aussi pour la slide « Main risks » | `cols[{h, alert, big, sub, items[[lead, texte]]}]`, `watch` |
+| `critical` | Chemin critique vers le go-live | voir le JSON du deck kering |
+| `decisions_big`, `slips` | Décisions de la semaine ; actions qui ont glissé (date barrée, nouvelle date) | `items` |
+
+Règles de rendu : toute date `jj/mm` d'un jalon est en gras (`_dated`) ; une ligne par sujet dans un Gantt (deux
+choses à montrer = deux lignes) ; pas de nouvelle ligne de Gantt quand une phrase dans l'encart suffit.

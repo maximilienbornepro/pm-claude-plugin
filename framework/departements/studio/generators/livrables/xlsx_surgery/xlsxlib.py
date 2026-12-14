@@ -92,8 +92,21 @@ class Book:
         used = set(self.rowmap(self.sheet(sheet)).values())
         return [r for r in range(first, last + 1) if r not in used]
 
+    @staticmethod
+    def fix_arrays(s):
+        """A row cloned from another keeps the array formula of its source (ref="K34" in K35): overlapping arrays
+        make Excel « repair » the workbook. Each array formula is put back on its own cell and row."""
+        def fix(m):
+            col, row, attrs, ref, form = m.groups()
+            if ref == col + row: return m.group(0)
+            src = re.match(r'[A-Z]+(\d+)$', ref).group(1)
+            form = re.sub(r'(?<![$A-Z])([A-Z]{1,3})%s(?!\d)' % src, lambda k: k.group(1) + row, form)
+            return f'<c r="{col}{row}"{attrs}><f t="array" ref="{col}{row}">{form}</f>'
+        return re.sub(r'<c r="([A-Z]+)(\d+)"([^>]*)><f t="array" ref="([A-Z]+\d+)">(.*?)</f>', fix, s)
+
     def save(self, out, drop_calcchain=True):
         for k in self.P:
+            if re.match(r'xl/worksheets/sheet\d+\.xml$', k): self.P[k] = self.fix_arrays(self.P[k].decode()).encode()
             if k.endswith('.xml'): xml.dom.minidom.parseString(self.P[k])
         if drop_calcchain:  # a stale calcChain makes Excel « repair » the workbook
             self.P['[Content_Types].xml'] = re.sub(rb'<Override[^>]*calcChain[^>]*/>', b'', self.P['[Content_Types].xml'])

@@ -60,6 +60,14 @@ le plus récent qui correspond au motif (format partner-report) en page HTML aut
 
 ## Trackers éditables sur SharePoint (source `deliverables`)
 
+**Ce qui entre dans le fichier d'actions (onglets Actions, Decisions, Information, Risks).** Rien n'y est ajouté de façon
+automatique. En particulier, un message Teams ne crée jamais seul une action, une décision ou une information : Teams
+peut servir à mettre à jour une ligne existante (statut, date révisée) quand l'utilisateur le demande, pas à en créer.
+Une nouvelle ligne vient d'une demande de l'utilisateur ou d'un compte rendu de réunion qu'il a validé, et on la
+propose d'abord en séance. Les onglets Decisions, Information et Risks restent courts : seulement les vraies décisions
+(arbitrages) et les faits importants pour la suite ; une information datée déjà portée par une action ou par le
+planning n'y est pas recopiée, et les points voisins sont regroupés en une seule ligne.
+
 **Baseline due figée.** Une fois posée, la date « Baseline due » d'une action ne change jamais : un glissement, une nouvelle date ou une date de fin vont dans « Revised / done date ». `--pull` l'applique (une Baseline modifiée dans l'Excel est écartée et reportée en Revised si elle est vide) ; à la main, dans `deliverables.yml` ou sur SharePoint, on ne touche que `revised`. Seule une Baseline encore « To define » peut recevoir sa première date.
 
 `{"file": "Steering/01 - Livrables/Deliverables_<tag>.xlsx", "from": "deliverables"}` et
@@ -134,3 +142,14 @@ Fichier verrouillé (SharePoint renvoie 423, `LockedByUser` renseigné) : ne jam
   Limites : texte riche écrit en simple (titre en gras à réappliquer à la publication complète), pas de format
   conditionnel (surlignage jaune et gris à la publication complète).
   Testé le 09/12 : copier un onglet entier d'un autre classeur et le coller dans Excel Online (deux onglets Chrome) ne marche pas, le presse-papiers n'est pas partagé. Fermer ses propres onglets Excel Online ensuite : ils tiennent aussi le verrou.
+
+## Passage systématique par ChatGPT
+
+Tout texte écrit ou modifié dans un livrable passe par ChatGPT avant d'être publié : textes des slides (PowerPoint et
+decks du dossier), lignes du fichier d'actions (onglets Actions, Decisions, Information) et RIDA. Outil :
+`python3 framework/lib/gpt_rewrite.py <slides|actions> textes.json sortie.json --report rapport.md`
+(clé dans la variable d'environnement `OPENAI_API_KEY`, jamais écrite dans un fichier ; si elle manque, la demander).
+Le script refuse toute reformulation qui change une date, un chiffre, un nom ou le sens (« still », « not »,
+« to confirm »...) et garde alors le texte d'origine. Relire ensuite le rapport, écarter ce qui sonne faux (sigle ou
+chiffre en tête de phrase, jargon comme « post-migration »), puis montrer l'avant / après à l'utilisateur pour tout
+changement du fichier d'actions avant de le publier.

@@ -25,11 +25,11 @@ sys.path.insert(0, str(ROOT / "framework" / "lib"))
 import yamlmin  # noqa: E402
 
 FINISHED = ("done", "validated", "components_available", "cancelled")
-ACTIVE = ("in_progress", "blocked", "at_risk", "in_correction", "presented", "partially_validated")
+ACTIVE = ("in_progress", "blocked", "at_risk", "in_correction", "design_done", "presented", "partially_validated")
 UNKNOWN = ("to confirm", "to define", "à confirmer", "à définir", "")
 STATUS = {"done": ("Done", "Fait"), "in_progress": ("In progress", "En cours"), "to_do": ("To do", "À faire"),
           "at_risk": ("At risk", "À risque"), "blocked": ("Blocked", "Bloqué"), "to_present": ("To present", "À présenter"),
-          "presented": ("Presented", "Présenté"), "in_correction": ("In correction", "En correction"),
+          "presented": ("Presented", "Présenté"), "in_correction": ("In correction", "En correction"), "design_done": ("Design done", "Design fait"),
           "partially_validated": ("Partially validated", "Validé partiellement"), "validated": ("Validated", "Validé"),
           "components_available": ("Components available", "Composants disponibles"), "cancelled": ("Cancelled", "Annulé")}
 VAGUE_FR = {"Mid-Dec": "mi-décembre", "This week": "cette semaine", "Before QA": "avant la QA"}
@@ -114,7 +114,8 @@ def classify(items, today=None, horizon=14, lg="en"):
 
 
 def load(mdir):
-    return yamlmin.load((Path(mdir) / "deliverables.yml").read_text(encoding="utf-8")).get("items", [])
+    import action_status as AS  # lines with their own steps: status code for the classification, label kept
+    return AS.normalize(yamlmin.load((Path(mdir) / "deliverables.yml").read_text(encoding="utf-8")).get("items", []))
 
 
 def cr_text(c, lg="fr"):

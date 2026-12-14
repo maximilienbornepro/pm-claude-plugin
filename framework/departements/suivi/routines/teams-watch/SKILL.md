@@ -15,6 +15,8 @@ meta:
   status: draft
 ---
 
+> Ne touche jamais au fichier d'actions (Excel SharePoint, `deliverables.yml`, `rida.yml`) : aucune action, décision ou information n'y est créée à partir de Teams. Ce qui est lu sert seulement à mettre à jour les sujets Notion.
+
 # teams-watch - conversations Teams vers les sujets de suivi
 
 Tâche automatique. Réponds en français, en deux à cinq lignes : conversations lues, sujets mis à jour,

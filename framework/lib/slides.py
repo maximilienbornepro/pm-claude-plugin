@@ -342,7 +342,9 @@ class Deck:
             tblPr.remove(sid)
         for j, wd in enumerate(widths):
             tbl.columns[j].width = cq(wd)
-        all_rows = ([[{"runs": [(c.get("h", ""), {"caps": True, "spacing": 2.2, "size": size * .78, "color": "gris", "font": F_REG})],
+        # c["h2"]: a second header line highlighted (ex. the sprint a design lot is needed for)
+        all_rows = ([[{"runs": [(c.get("h", ""), {"caps": True, "spacing": 2.2, "size": size * .78, "color": "gris", "font": F_REG})]
+                       + ([("\n" + c["h2"], {"size": size * .78, "color": "encre", "bold": True, "highlight": c.get("h2fill", C["sable"])})] if c.get("h2") else []),
                        "align": c.get("align", "l"), "fill": c.get("hfill"), "head": True} for c in cols]] if head else []) + rows
         tops, heights, yy = [], [], y
         for i, row in enumerate(all_rows):
@@ -387,6 +389,11 @@ class Deck:
                     f.color.rgb = rgb(o.get("color", "encre"))
                     if rsp:
                         r._r.get_or_add_rPr().set("spc", str(int(rsp * 100)))
+                    if o.get("highlight"):  # text highlight (PowerPoint 2019+), after the fill as the schema requires
+                        rp = r._r.get_or_add_rPr(); hl = rp.makeelement(qn("a:highlight"), {})
+                        clr = hl.makeelement(qn("a:srgbClr"), {"val": C.get(o["highlight"], o["highlight"])}); hl.append(clr)
+                        fill = rp.find(qn("a:solidFill"))
+                        (fill.addnext(hl) if fill is not None else rp.insert(0, hl))
                     if o.get("link"):  # clickable cell text (ex. a Notion topic)
                         r.hyperlink.address = o["link"]
                         plain_link(r)

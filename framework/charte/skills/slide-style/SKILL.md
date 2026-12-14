@@ -160,3 +160,18 @@ Déclaré dans le profil (`profiles/<mission>/logos/`) en quatre variantes trans
 ## 6. Pied de page
 
 `<Projet> · <section>` à gauche, numéro de slide à droite, en gris, casse normale.
+
+## Passage systématique par ChatGPT
+
+Tout texte écrit ou modifié dans un livrable passe par ChatGPT avant d'être publié : textes des slides (PowerPoint et
+decks du dossier), lignes du fichier d'actions (onglets Actions, Decisions, Information) et RIDA. Outil :
+`python3 framework/lib/gpt_rewrite.py <slides|actions> textes.json sortie.json --report rapport.md`
+(clé dans la variable d'environnement `OPENAI_API_KEY`, jamais écrite dans un fichier ; si elle manque, la demander).
+Le script refuse toute reformulation qui change une date, un chiffre, un nom ou le sens (« still », « not »,
+« to confirm »...) et garde alors le texte d'origine. Relire ensuite le rapport, écarter ce qui sonne faux (sigle ou
+chiffre en tête de phrase, jargon comme « post-migration »), puis montrer l'avant / après à l'utilisateur pour tout
+changement du fichier d'actions avant de le publier.
+
+Version française d'un deck : générer le deck anglais, puis `python3 framework/lib/pptx_translate.py en.pptx fr.pptx`
+(ChatGPT traduit chaque bloc de texte en gardant sa mise en forme, les dates, chiffres, noms et termes produit) ;
+relire le rendu et raccourcir ce qui déborde avant de publier.

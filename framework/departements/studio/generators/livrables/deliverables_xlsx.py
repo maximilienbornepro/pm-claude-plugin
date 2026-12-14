@@ -36,16 +36,17 @@ KINDS = {
                 "the project file slides are rebuilt from this workbook.",
         subject="Project actions, one owner per line",
         # (header, field, width, centred)
-        cols=[("ID", "id", 8, 1), ("Added on", "added", 13, 1), ("Area", "area", 20, 0), ("Sub-area", "sub", 16, 0), ("Sub-sub-area", "sub2", 18, 0),
+        cols=[("ID", "id", 8, 1), ("Added on", "added", 13, 1), ("Area", "area", 20, 0), ("Sub-area", "sub", 16, 0), ("Line type", "kind", 18, 0),
               ("Action", "name", 80, 0), ("Owner", "owner", 22, 0),
               ("Baseline due", "due", 13, 1), ("Revised / done date", "revised", 16, 1), ("Slip (working days)", "slip", 12, 1),
-              ("Status", "status", 16, 1), ("Impact", "impact", 40, 0), ("Decision", "decision", 30, 0), ("Depends on", "depends", 40, 0)],
+              ("Status", "status", 16, 1), ("Impact", "impact", 40, 0), ("Decision", "decision", 30, 0), ("Depends on", "depends", 40, 0),
+              ("Replaces", "replaces", 26, 0)],  # one line per topic since 13/12: line type in E, old action IDs in O
         bold="name", group="area", freeze="G7", fr_also=(),
         # no « Problem / Solution » under the action: what it causes goes in Impact, the way out is a decision (RIDA), linked by ID
         text=("area", "sub", "sub2", "name", "desc", "issue", "impact"),
         status=[("to_do", "To do", WHITE), ("in_progress", "In progress", BLUE), ("at_risk", "At risk", RED),
                 ("blocked", "Blocked", BLACK), ("done", "Done", SAGE),
-                ("to_present", "To present", WHITE), ("presented", "Presented", BLUE), ("in_correction", "In correction", BLUE),
+                ("to_present", "To present", WHITE), ("presented", "Presented", BLUE), ("in_correction", "In correction", BLUE), ("design_done", "Design done", BLUE),
                 ("partially_validated", "Partially validated", BLUE), ("validated", "Validated", SAGE),
                 ("components_available", "Components available", SAGE),
                 ("components_in_correction", "Component created, in correction", BLUE),
@@ -405,6 +406,7 @@ def pull(mission, path, kind):
             rec[K["key"]], rec["desc"], rec["issue"] = t_.strip(), d_.strip(), pb_.strip()
         if rec.get("decision"):  # the Decision cell shows « D-xxx - title » (link to the Decisions tab): keep the ID
             rec["decision"] = rec["decision"].split(" - ")[0].strip()
+        rec["_label"] = rec["status"]  # a line with its own steps keeps the label picked in its list
         rec["status"] = back.get(rec["status"].lower(), K["status"][0][0])
         rows.append(rec)
     if not rows:
@@ -453,8 +455,16 @@ def pull(mission, path, kind):
             extra += ", due_proposed: true"
         if o.get("changed_by"):
             extra += f", changed_by: {_q(str(o['changed_by']))}"
-        keep = [f for f in fields if f not in ("added", "depends", "revised", "issue", "issue_fr", "impact", "impact_fr", "decision", "decision_fr") or x.get(f)]  # optional columns: written only when filled
-        out.append("  - { " + ", ".join(f"{f}: {_q(x[f])}" for f in keep) + f", status: {x['status']}{extra} }}")
+        keep = [f for f in fields if f not in ("added", "depends", "revised", "issue", "issue_fr", "impact", "impact_fr", "decision", "decision_fr", "kind", "replaces") or x.get(f)]  # optional columns: written only when filled
+        steps = o.get("steps") or []
+        if steps:  # one line per topic: its list of statuses is kept, the status is the label picked in it
+            lab = x["_label"] if x["_label"] in steps else str(o.get("status", steps[0]))
+            if x["_label"] not in steps:
+                print(f"{x['id']}: status « {x['_label']} » not in the list of the line, kept « {lab} »")
+            st_ = "steps: [" + ", ".join(_q(v) for v in steps) + f"], status: {_q(lab)}"
+        else:
+            st_ = f"status: {x['status']}"
+        out.append("  - { " + ", ".join(f"{f}: {_q(x[f])}" for f in keep if f in x) + f", {st_}{extra} }}")
     new = head + "\n".join(out) + "\n"
     if new != text:
         p.write_text(new, encoding="utf-8")
@@ -850,7 +860,7 @@ RIDA_I_COLS = [c for c in RIDA_D_COLS if c[1] not in ("impact", "due")]
 RIDA_I_COLS[4] = ("Information", "name", 62, 0)
 RIDA_D_STATUS = [("Open", BLUE), ("In discussion", ("CFE2F3", "1A1A1A")), ("Decided", BLACK), ("Postponed", ("EFE4CF", "6B4F18")),
                  ("Cancelled", ("C9C2BA", "1A1A1A"))]
-RIDA_I_STATUS = [("New", ("CFE2F3", "1A1A1A")), ("Noted", SAGE), ("Shared", BLUE), ("Archived", ("C9C2BA", "1A1A1A"))]
+RIDA_I_STATUS = [("New", ("CFE2F3", "1A1A1A")), ("Presented", SAGE), ("Shared", BLUE), ("Archived", ("C9C2BA", "1A1A1A"))]
 
 
 def _rida_date(v):
@@ -991,7 +1001,7 @@ def build_rida(mission, out):
     dec = sorted([x for x in items if x.get("type") == "D"], key=lambda x: (x.get("status") != "Decided", x["id"]))
     inf = [x for x in items if x.get("type") == "I"]
     for x in dec + inf:
-        closed_ = x.get("status") in ("Decided", "Noted", "Cancelled", "Archived")
+        closed_ = x.get("status") in ("Decided", "Noted", "Presented", "Cancelled", "Archived")
         x.setdefault("status_date", x.get("date") if closed_ else x.get("added"))
         x.setdefault("due", "" if closed_ else x.get("date"))
     wb = Workbook()
@@ -1129,7 +1139,7 @@ def build_rida_tabs(mission, out):
     dec = sorted([x for x in items if x.get("type") == "D"], key=lambda x: (x.get("status") != "Decided", x["id"]))
     inf = [x for x in items if x.get("type") == "I"]
     for x in dec + inf:  # status date: when the line took its current status; due date: for a decision still awaited
-        closed_ = x.get("status") in ("Decided", "Noted", "Cancelled", "Archived")
+        closed_ = x.get("status") in ("Decided", "Noted", "Presented", "Cancelled", "Archived")
         x.setdefault("status_date", x.get("date") if closed_ else x.get("added"))
         x.setdefault("due", "" if closed_ else x.get("date"))
     wb = Workbook()
