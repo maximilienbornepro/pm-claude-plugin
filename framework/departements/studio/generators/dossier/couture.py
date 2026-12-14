@@ -626,7 +626,93 @@ def k_build_phases(D, sl, ctx):
         status(sx, y, col, st)
         D.text(s, sx + .21, y + .17, w - 1.3, .2, _dated(sub, 7))
 
-    for i, p in enumerate(k["phases"][:4]):
+    def phase_rows(p, m):
+        """per phase: overall %, development and QA (colour, state, %), Dev test and STG Live milestones"""
+        ct, cd, cq = p["tot"], p["done"], p.get("qa", 0)
+        if m.get("dev_done"):
+            cd = ct
+        pd = round(100 * cd / max(1, ct)); pq = m.get("qa_pct", round(100 * cq / max(1, ct)))
+        ov = round(((100 * cd / max(1, ct)) + m.get("qa_pct", 100 * cq / max(1, ct))) / 2)
+        dcol = GREEN if pd == 100 else ORANGE if cd or p.get("dev") else GREYD
+        qcol = GREEN if pq == 100 else ORANGE if pq else GREYD
+        lab = {GREEN: "Done", ORANGE: "In progress"}
+        if m.get("on_devtest"):
+            dv = (GREEN, "Available", f"Since {m['on_devtest']}.")
+        elif m.get("soon"):
+            dv = (ORANGE, "In progress", f"Planned on {p['due']}.")
+        else:
+            dv = (GREYD, "To do", f"Planned on {p['due']}.")
+        return {"ov": ov, "dev": (dcol, lab.get(dcol, "To do"), pd), "qa": (qcol, m.get("qa_label") or lab.get(qcol, "To do"), pq),
+                "devtest": dv, "stg": (GREYD, "To do", f"Planned on {m.get('stg', 'a date to define')}.")}
+
+    def cell_bar(sx, y, w, col, st, pct):
+        status(sx, y, col, st)
+        bw_ = w - .21 - .45
+        D.rect(s, sx + .21, y + .25, bw_, .05, "EDEDED")
+        D.rect(s, sx + .21, y + .25, max(.02, bw_ * pct / 100), .05, GREEN if pct == 100 else INK)
+        D.text(s, sx + .21 + bw_ + .05, y + .14, .4, .2, f"{pct}%", size=7.5, light=False, align="r")
+
+    def cell_mile(sx, y, w, col, st, sub):
+        status(sx, y, col, st)
+        D.text(s, sx + .21, y + .17, w - .21, .2, _dated(sub, 7))
+
+    def overall(x, y, w, ov):
+        D.text(s, x, y - .02, .7, .2, "Overall", size=6, caps=True, track=1, color=GREY)
+        bw_ = w - .7 - .45
+        D.rect(s, x + .7, y + .05, bw_, .06, "EDEDED")
+        D.rect(s, x + .7, y + .05, max(.02, bw_ * ov / 100), .06, GREEN if ov == 100 else INK)
+        D.text(s, x + w - .45, y - .04, .45, .22, f"{ov}%", size=9, align="r")
+
+    layout = sl.get("layout")
+    phases4 = [(p, meta.get(p["n"], {})) for p in k["phases"][:4]]
+    rows_def = [("Build", [("dev", "Development", _icon_blocks, "bar"), ("qa", "QA", _icon_doc, "bar")]),
+                ("Milestones", [("devtest", "On Dev test", _icon_deploy, "mile"), ("stg", "On STG Live", _icon_deploy, "mile")])]
+    bottom = H - .65 - bh
+    if layout == "columns":  # one column per phase, build then milestones stacked
+        g = .2; cw4 = (W - 2 * MX - 3 * g) / 4
+        for i, (p, m) in enumerate(phases4):
+            r = phase_rows(p, m)
+            x = MX + i * (cw4 + g); y = top; ix = x + .18; iw = cw4 - .36
+            D.rect(s, x, y, cw4, bottom - top - .1, None, LINE, .75)
+            D.text(s, ix, y + .12, iw, .35, [[(m.get("name", p["n"]), {"size": 14, "light": False}), ("   " + m.get("sprint", ""), {"size": 8, "color": GREY})]])
+            D.text(s, ix, y + .48, iw, .32, m.get("scope", ""), size=6.5, color=GREY, line=1.05)
+            overall(ix, y + .86, iw, r["ov"])
+            yy = y + 1.12
+            for sec, items_ in rows_def:
+                D.line(s, ix, yy, ix + iw, yy, INK, .5)
+                D.text(s, ix, yy + .07, iw, .22, sec, size=7, caps=True, track=2, light=False)
+                yy += .34
+                for j, (key, lab, ic, kind) in enumerate(items_):
+                    if j % 2 == 0:
+                        D.rect(s, ix - .06, yy - .08, iw + .12, .48, "F3F3F3")
+                    ic(D, s, ix, yy)
+                    D.text(s, ix + .32, yy - .01, .72, .22, lab, size=6.3, color=GREY)
+                    (cell_bar if kind == "bar" else cell_mile)(ix + 1.0, yy, iw - 1.0, *r[key])
+                    yy += .5
+                yy += .06
+    elif layout == "matrix":  # phases as columns, the build and milestone steps as rows
+        lw = 2.0; g = .15; cw4 = (W - 2 * MX - lw - 4 * g) / 4; y = top
+        for i, (p, m) in enumerate(phases4):
+            r = phase_rows(p, m); x = MX + lw + g + i * (cw4 + g)
+            D.text(s, x, y, cw4, .35, [[(m.get("name", p["n"]), {"size": 14, "light": False}), ("   " + m.get("sprint", ""), {"size": 8, "color": GREY})]])
+            D.text(s, x, y + .36, cw4, .32, m.get("scope", ""), size=6.5, color=GREY, line=1.05)
+            overall(x, y + .74, cw4, r["ov"])
+        D.text(s, MX, y + .72, lw, .22, "Development and QA together.", size=6, color=GREY)
+        yy = y + 1.02
+        rh = min(.5, (bottom - yy - 2 * .34 - .1) / 4)
+        for sec, items_ in rows_def:
+            D.line(s, MX, yy, W - MX, yy, INK, .5)
+            D.text(s, MX, yy + .07, W - 2 * MX, .22, sec, size=7.5, caps=True, track=2, light=False)
+            yy += .34
+            for j, (key, lab, ic, kind) in enumerate(items_):
+                if j % 2 == 0:
+                    D.rect(s, MX, yy - .08, W - 2 * MX, rh, "F3F3F3")
+                ic(D, s, MX + .05, yy)
+                D.text(s, MX + .4, yy - .01, lw - .4, .22, lab, size=7, color=GREY)
+                for i, (p, m) in enumerate(phases4):
+                    (cell_bar if kind == "bar" else cell_mile)(MX + lw + g + i * (cw4 + g), yy, cw4 - .1, *phase_rows(p, m)[key])
+                yy += rh
+    for i, p in enumerate(k["phases"][:4] if not layout else []):
         m = meta.get(p["n"], {})
         x = MX + (i % 2) * (cw + gx); y = top + (i // 2) * (ch + gy)
         D.rect(s, x, y, cw, ch, None, LINE, .75)
@@ -750,13 +836,16 @@ def k_house_agenda(D, sl, ctx):
         D.line(s, x + .3, y + .78, x + cw - .3, y + .78, INK, .5)
         rows = g["rows"]
         rh = min(.66, (ch - .95) / max(1, len(rows)))
+        ry = y + .95 - rh
         for r_, it in enumerate(rows):
-            ry = y + .95 + r_ * rh
+            ry += rh + (.42 if r_ and rows[r_ - 1].get("warn") else 0)  # room for the red stake of the row above
             ICON[it["k"]](D, s, x + .3, ry + .02)
             D.text(s, x + .72, ry - .04, cw - 1.3, .25, it["t"], size=9.5, light=False, color=INK)
             D.text(s, x + .72, ry + .19, cw - 1.3, .22, [[(it["d"], {"size": 8.5, "light": False, "bold": True}), ((", " + it["h"]) if it.get("h") else "", {"size": 8.5, "color": INK})]])
             if it.get("sub"):
                 D.text(s, x + .72, ry + .36, cw - 1.1, .22, it["sub"], size=7, color=GREY)
+            if it.get("warn"):  # the stake of this session, in red under it
+                D.text(s, x + .72, ry + .54, cw - 1.1, .4, it["warn"], size=7, color=RED, light=False, line=1.05)
             if it.get("st") == "done":
                 _check(D, s, x + cw - .5, ry + .0)
             elif it.get("st") == "planned":
@@ -1361,6 +1450,196 @@ def k_design_lots(D, sl, ctx):
             D.text(s, MX + 1.4, uy + .32, W - 2 * MX - 1.4, .22, small, size=8, color=GREY)
 
 
+
+def _icon_image(D, s, x, y, col=INK):
+    """pictogram for the images department: a frame with a small mountain"""
+    D.rect(s, x, y, .26, .19, None, col, .75)
+    D.rect(s, x + .04, y + .07, .12, .09, None, col, .75, MSO_SHAPE.ISOSCELES_TRIANGLE)
+    D.rect(s, x + .17, y + .04, .04, .04, None, col, .75, MSO_SHAPE.OVAL)
+
+
+def _icon_copy(D, s, x, y, col=INK):
+    """pictogram for the copy deck: a card with « Aa »"""
+    D.rect(s, x, y, .26, .19, None, col, .75)
+    D.text(s, x, y - .015, .26, .19, "Aa", size=6.5, color=col, align="c", anchor="m")
+
+
+def _step_status(D, s, x, y, w, state, sz=8, sub_sz=6.3):
+    """status of one design step: pastille or check, the step reached, what comes next under it.
+    green check = done, orange = under way, red = to do, grey = not planned or to confirm"""
+    if state is None:  # the step does not apply to this House
+        return
+    done, cur, when = state
+    cap = lambda t: (t[:1].upper() + t[1:]) if t else t  # noqa: E731
+    last = done[-1] if done else ""
+    grey = last in ("Not planned", "To confirm")
+    if grey or last in ("In progress", "In validation", "To do"):
+        col, tc = (("A6A6A6", GREY) if grey else (RED, RED) if last == "To do" else ("D98E04", "B87700"))
+        D.rect(s, x + .02, y + .03, .12, .12, col, None, shape=MSO_SHAPE.OVAL)
+        D.text(s, x + .2, y - .02, w - .2, .22, last, size=sz, color=tc, light=False)
+        sub = cap(f"{cur} {when}".strip())
+    elif done:
+        _check(D, s, x, y + .01)
+        D.text(s, x + .2, y - .02, w - .2, .22, last, size=sz, color="1E6B3A", light=False)
+        sub = cap(f"{cur} {when}".strip()) if cur else ("Presented and validated" if len(done) > 1 else "")
+    else:
+        _check(D, s, x, y + .01, ok=False)
+        D.text(s, x + .2, y - .02, w - .2, .22, cur, size=sz, light=False)
+        sub = cap(when)
+    if sub:
+        if any(c_.isdigit() for c_ in sub):
+            D.text(s, x + .2, y + .14, w - .2, .22, _dated(sub + ".", sub_sz))
+        else:
+            D.text(s, x + .2, y + .14, w - .2, .22, sub + ".", size=sub_sz, color=GREY)
+
+
+def k_design_houses(D, sl, ctx):
+    """Where each House stands on the design, with more steps per lot (detail design, images department validation,
+    finalised components) and the specifications. Two layouts, same data:
+    - layout "columns": one column per House (logo, target pill, two progress bars), lots stacked under it;
+    - layout "matrix": Houses as columns, steps as rows, so each step reads across the four Houses.
+    Data: houses {code: name}, lots {"1": text}, lots_house {code: {"1": text}}, steps [[key, label, icon]],
+    states {code: {"l1d": [done, cur, when], ..., "spec": [...]}}, targets, design_pct, validation_pct, unblock."""
+    s = D.slide()
+    D.frame(s, "Design", sl.get("src", "Actions file"))
+    D.text(s, MX, 1.0, W - 2 * MX, .6, sl.get("title", "Where each House stands on the design"), size=22)
+    logos = Path(ctx["mdir"]) / "logos"
+    houses = sl["houses"]; lots = sl["lots"]; lots_h = sl.get("lots_house", {})
+    icons = {"screen": _icon_screen, "blocks": _icon_blocks, "image": _icon_image, "doc": _icon_doc, "copy": _icon_copy}
+    gsteps = sl.get("global_steps", [["spec", "Specifications", "doc"]])
+    steps = sl.get("steps", [["d", "Detail design", "screen"], ["img", "Images department validation", "image"], ["c", "Finalised components", "blocks"]])
+    states = sl["states"]; unb = sl.get("unblock")
+    tconf = (["To confirm"], "", "")
+    bottom = H - .65 - (.62 if unb else 0)
+
+    def logo(x, y, house, hh=.17, maxw=1.5):
+        lp = logos / f"{house}.png"
+        if lp.exists():
+            from PIL import Image
+            iw, ih = Image.open(lp).size
+            ww = min(maxw, hh * iw / ih)
+            s.shapes.add_picture(str(lp), I(x), I(y), I(ww), I(ww * ih / iw))
+        else:
+            D.text(s, x, y - .04, 3, .3, houses[house], size=13, light=False)
+
+    def pill(x, y, house):
+        tg = (sl.get("targets") or {}).get(house)
+        if not tg:
+            return
+        txt, late = tg
+        pw = .18 + .04 * len(txt)
+        D.rect(s, x, y, pw, .15, RED if late else "1E6B3A", None, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+        D.text(s, x, y, pw, .15, txt, size=6, color=WHITE, light=False, align="c", anchor="m")
+
+    def bars(x, y, w, house, lab_w=1.15):
+        for j, (lab, key) in enumerate((("Design", "design_pct"), ("Validation", "validation_pct"))):
+            pct = (sl.get(key) or {}).get(house, 0); yy = y + j * .17
+            D.text(s, x, yy - .03, lab_w, .2, lab, size=5.8, caps=True, track=1, color=GREY)
+            bw = w - lab_w - .45
+            D.rect(s, x + lab_w, yy + .04, bw, .05, "EDEDED")
+            D.rect(s, x + lab_w, yy + .04, max(.02, bw * pct / 100), .05, "1E6B3A" if pct == 100 else INK)
+            D.text(s, x + w - .45, yy - .05, .45, .2, f"{pct}%", size=8, align="r")
+
+    def state(house, key):
+        hs = states.get(house, {})
+        if key in hs and hs[key] is None:
+            return None
+        v = hs.get(key)
+        return tuple(v) if v else tconf
+
+    if sl.get("layout", "columns") == "columns":
+        g = .2; cw = (W - 2 * MX - 3 * g) / 4; top = 1.72
+        nrow = 2 * len(steps) + len(gsteps)
+        rh = min(.42, (bottom - top - 1.0 - 2 * .36 - .12 - .3 - .1) / nrow)
+        for k, house in enumerate(houses):
+            x = MX + k * (cw + g); y = top
+            D.rect(s, x, y, cw, bottom - top - .05, None, LINE, .75)
+            ix = x + .18; iw = cw - .36
+            logo(ix, y + .14, house)
+            pill(ix, y + .4, house)
+            bars(ix, y + .66, iw, house)
+            yy = y + 1.0
+            for li in ("1", "2"):
+                D.line(s, ix, yy, ix + iw, yy, INK, .5)
+                D.text(s, ix, yy + .07, iw, .22, [[(f"Lot {li}  ", {"size": 7, "caps": True, "track": 2, "light": False}), (lots_h.get(house, {}).get(li, lots[li]), {"size": 6.5, "color": GREY})]])
+                yy += .3; band = 0
+                for key, lab, ic in steps:
+                    st_ = state(house, f"l{li}{key}")
+                    if st_ is None:  # step that does not apply to this House: no empty row
+                        continue
+                    if band % 2 == 0:
+                        D.rect(s, ix - .06, yy - .05, iw + .12, rh, "F3F3F3")
+                    band += 1
+                    icons[ic](D, s, ix, yy)
+                    D.text(s, ix + .32, yy - .03, .72, .32, lab, size=6, color=GREY)
+                    _step_status(D, s, ix + 1.05, yy, iw - 1.05, st_, sz=7.5, sub_sz=5.6)
+                    yy += rh
+                yy += .06
+            # specifications and copy deck: for every lot, in their own section at the bottom of the card
+            gy = bottom - .05 - .12 - .3 - len(gsteps) * rh
+            D.rect(s, x + .01, gy - .06, cw - .02, bottom - .05 - gy + .05, "FAFAFA")
+            D.line(s, ix, gy, ix + iw, gy, INK, .75)
+            D.text(s, ix, gy + .07, iw, .22, [[("All lots  ", {"size": 7, "caps": True, "track": 2, "light": False}), (sl.get("global_label", "Specifications and copy deck"), {"size": 6.5, "color": GREY})]])
+            yy = gy + .32
+            for key, lab, ic in gsteps:
+                icons[ic](D, s, ix, yy)
+                D.text(s, ix + .32, yy - .03, .72, .32, lab, size=6, color=GREY)
+                _step_status(D, s, ix + 1.05, yy, iw - 1.05, state(house, key), sz=7.5, sub_sz=5.6)
+                yy += rh
+    else:  # matrix
+        lx = MX; lw = 2.35; g = .12; cw = (W - 2 * MX - lw - 4 * g) / 4; top = 1.72
+        for k, house in enumerate(houses):
+            x = lx + lw + g + k * (cw + g)
+            logo(x, top, house, hh=.17, maxw=1.6)
+            pill(x, top + .27, house)
+            bars(x, top + .5, cw, house, lab_w=.8)
+        y = top + .9
+        D.line(s, MX, y, W - MX, y, INK, .5)
+        nrow = 2 * len(steps) + len(gsteps)
+        rh = min(.4, (bottom - y - 3 * .28 - .15) / nrow)
+        y += .04
+        for li in ("1", "2"):
+            if li == "2":
+                D.line(s, MX, y + .01, W - MX, y + .01, INK, .5)
+            D.text(s, lx, y + .04, W - 2 * MX, .22, [[(f"Lot {li}  ", {"size": 7.5, "caps": True, "track": 2, "light": False}), (lots[li], {"size": 7, "color": GREY})]])
+            for k, house in enumerate(houses):
+                alt = lots_h.get(house, {}).get(li)
+                if alt:
+                    D.text(s, lx + lw + g + k * (cw + g), y + .05, cw, .2, alt, size=6, color=GREY)
+            y += .28
+            for si, (key, lab, ic) in enumerate(steps):
+                if si % 2 == 0:
+                    D.rect(s, MX, y - .04, W - 2 * MX, rh, "F3F3F3")
+                icons[ic](D, s, lx + .05, y)
+                D.text(s, lx + .4, y - .01, lw - .4, .25, lab, size=7, color=GREY)
+                for k, house in enumerate(houses):
+                    st_ = state(house, f"l{li}{key}")
+                    if st_ is None:  # does not apply to this House: said, so the grid has no hole
+                        st_ = (["Not planned"], sl.get("na_note", {}).get(key, "Not applicable to this House"), "")
+                    _step_status(D, s, lx + lw + g + k * (cw + g), y, cw, st_, sz=7.5, sub_sz=5.8)
+                y += rh
+        y += .08
+        D.rect(s, MX, y - .02, W - 2 * MX, .3 + len(gsteps) * rh, "FAFAFA")
+        D.line(s, MX, y - .02, W - MX, y - .02, INK, .75)
+        D.text(s, lx, y + .04, W - 2 * MX, .22, [[("All lots  ", {"size": 7.5, "caps": True, "track": 2, "light": False}), (sl.get("global_label", "Specifications and copy deck"), {"size": 7, "color": GREY})]])
+        y += .28
+        for si, (key, lab, ic) in enumerate(gsteps):
+            if si % 2 == 0:
+                D.rect(s, MX, y - .04, W - 2 * MX, rh, "F3F3F3")
+            icons[ic](D, s, lx + .05, y)
+            D.text(s, lx + .4, y - .01, lw - .4, .25, lab, size=7, color=GREY)
+            for k, house in enumerate(houses):
+                _step_status(D, s, lx + lw + g + k * (cw + g), y, cw, state(house, key), sz=7.5, sub_sz=5.8)
+            y += rh
+    if unb:
+        uy = H - .65 - .56
+        D.line(s, MX, uy, W - MX, uy, RED, .75)
+        D.text(s, MX, uy + .1, 1.3, .25, "To unblock", size=8, caps=True, track=2, light=False, color=RED)
+        big, small = (unb, "") if isinstance(unb, str) else unb
+        D.text(s, MX + 1.4, uy + .06, W - 2 * MX - 1.4, .3, big, size=12, light=False, color=INK)
+        if small:
+            D.text(s, MX + 1.4, uy + .32, W - 2 * MX - 1.4, .22, small, size=8, color=GREY)
+
 def _icon_doc(D, s, x, y, col=INK):
     """pictogram for a specification: a page with three text lines"""
     D.rect(s, x + .03, y - .03, .18, .24, None, col, .75)
@@ -1619,7 +1898,7 @@ def k_progress_rows(D, sl, ctx):
         D.text(s, MX, H - .78, W - 2 * MX, .2, sl["note"], size=7, color=GREY)
 
 
-KINDS = {"cover": k_cover, "contents": k_contents, "staffing": k_staffing, "design_grid": k_design_grid, "build": k_build, "upcoming": k_upcoming, "roadmap": k_roadmap, "critical": k_critical, "houses": k_houses, "build_phases": k_build_phases, "house_agenda": k_house_agenda, "divider": k_divider, "decisions": k_decisions, "slips": k_slips, "design_cards": k_design_cards, "decisions_big": k_decisions_big, "design_status": k_design_status, "design_simple": k_design_simple, "design_steps": k_design_steps, "design_lots": k_design_lots, "focus": k_focus, "envplan": k_envplan, "progress_rows": k_progress_rows, "validation_grid": k_validation_grid}
+KINDS = {"cover": k_cover, "contents": k_contents, "staffing": k_staffing, "design_grid": k_design_grid, "build": k_build, "upcoming": k_upcoming, "roadmap": k_roadmap, "critical": k_critical, "houses": k_houses, "build_phases": k_build_phases, "house_agenda": k_house_agenda, "divider": k_divider, "decisions": k_decisions, "slips": k_slips, "design_cards": k_design_cards, "decisions_big": k_decisions_big, "design_status": k_design_status, "design_simple": k_design_simple, "design_steps": k_design_steps, "design_lots": k_design_lots, "design_houses": k_design_houses, "focus": k_focus, "envplan": k_envplan, "progress_rows": k_progress_rows, "validation_grid": k_validation_grid}
 TOC = {"staffing": "Organization and staffing", "design_grid": "Design per House", "design_cards": "Design per House", "design_status": "Design per House", "design_simple": "Design per House", "design_steps": "Design per House", "design_lots": "Design per House", "build": "Build progress", "upcoming": "Coming up", "roadmap": "Road to go-live", "critical": "Critical path to go-live", "houses": "Order of the Houses", "build_phases": "Build progress", "house_agenda": "Demos and trainings", "divider": "Appendix", "decisions": "Latest decisions", "decisions_big": "What we decided", "slips": "What has slipped", "focus": "MFE and microservices", "envplan": "Testing environments", "progress_rows": "Main workstreams", "validation_grid": "Validations per House"}
 
 
@@ -1627,7 +1906,7 @@ def _toc(slides):
     """Agenda lines: every slide except the cover and the agenda, up to the appendix divider (named once)."""
     out = []
     for sl in slides:
-        if sl["kind"] in ("cover", "contents") or sl.get("toc") is False:
+        if sl["kind"] in ("cover", "contents") or sl.get("toc") is False or sl.get("hidden"):
             continue
         out.append((sl.get("toc") or TOC.get(sl["kind"], sl.get("title", "")), sl.get("toc_d", "")))
         if sl["kind"] == "divider":
@@ -1651,6 +1930,8 @@ def main():
     D = Deck()
     for sl in deck["slides"]:
         KINDS[sl["kind"]](D, sl, ctx)
+        if sl.get("hidden"):  # kept in the deck as an alternative layout, hidden in the slideshow
+            D.p.slides[-1]._element.set("show", "0")
     D.p.save(a.pptx)
     print("ok :", a.pptx, f"({D.n} slides)")
 
