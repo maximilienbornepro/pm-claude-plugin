@@ -765,6 +765,51 @@ def k_house_agenda(D, sl, ctx):
         D.text(s, MX + 1.7, by + .08, W - 2 * MX - 1.7, .35, band[1], size=8.5, line=1.15)
 
 
+def k_validation_grid(D, sl, ctx):
+    """What each House has validated: one row per House (logo), one column per element to validate; a dot per cell,
+    full = validated, half = presented or awaiting validation, empty = not validated yet; a short line under each dot.
+    The count of validated cells is given large on the right of the title, a band says what it means."""
+    s = D.slide()
+    D.frame(s, sl.get("section", "Validations"), sl.get("src", ""))
+    D.title(s, sl["title"])
+    cols, rows = sl["cols"], sl["rows"]
+    n_ok = sum(1 for r in rows for c in r["cells"] if c[0] == "ok"); n_all = sum(len(r["cells"]) for r in rows)
+    D.text(s, W - MX - 3.2, 1.05, 3.2, .6, [[(f"{n_ok}", {"size": 30, "color": RED}), (f"  of {n_all}", {"size": 14, "color": GREY})]], align="r")
+    D.text(s, W - MX - 3.2, 1.62, 3.2, .2, sl.get("count_label", "elements validated by the Houses"), size=7, caps=True, track=1.4, color=GREY, align="r")
+    logos = Path(ctx["mdir"]) / "logos"
+    from PIL import Image
+    x0 = MX + 1.95; cw = (W - MX - x0) / len(cols); y0 = 2.05
+    band = sl.get("band")
+    rh = min(1.0, (H - .75 - (y0 + .5) - (.6 if band else .1)) / len(rows))
+    for j, c in enumerate(cols):
+        D.text(s, x0 + j * cw, y0, cw - .1, .32, c, size=7.5, caps=True, track=1.4, light=False, line=1.05)
+    D.line(s, MX, y0 + .4, W - MX, y0 + .4, INK, .5)
+    for i, r in enumerate(rows):
+        y = y0 + .55 + i * rh
+        lp = logos / f"{r['h']}.png"
+        if lp.exists():
+            iw, ih = Image.open(lp).size
+            ww = min(1.6, .17 * iw / ih)
+            s.shapes.add_picture(str(lp), I(MX), I(y + .1), I(ww), I(ww * ih / iw))
+        for j, (k, txt) in enumerate(r["cells"]):
+            cx = x0 + j * cw
+            if k == "ok":
+                D.rect(s, cx, y + .1, .2, .2, "1E6B3A", None, shape=MSO_SHAPE.OVAL)
+            elif k == "wait":
+                D.rect(s, cx, y + .1, .2, .2, None, "D98E04", .9, MSO_SHAPE.OVAL); D.rect(s, cx, y + .1, .1, .2, "D98E04", None)
+            else:
+                D.rect(s, cx, y + .1, .2, .2, None, MID, .75, MSO_SHAPE.OVAL)
+            lab = {"ok": "Validated", "wait": "Not validated yet"}.get(k, "Not validated")
+            D.text(s, cx + .3, y + .04, cw - .38, .25, lab, size=8.5, light=False, color={"ok": "1E6B3A", "wait": "B87700"}.get(k, GREY))
+            D.text(s, cx + .3, y + .25, cw - .38, rh - .3, _dated(txt, 6.8, GREY) if txt else "", line=1.05)
+        D.line(s, MX, y + rh - .08, W - MX, y + rh - .08, LINE, .5)
+    if band:
+        by = H - .65 - .5
+        D.line(s, MX, by, W - MX, by, RED, .75)
+        D.text(s, MX, by + .1, 1.3, .25, band[0], size=8, caps=True, track=2, light=False, color=RED)
+        D.text(s, MX + 1.4, by + .07, W - 2 * MX - 1.4, .4, band[1], size=10, light=False, line=1.1)
+
+
 def k_divider(D, sl, ctx):
     """Section divider (before the appendix): black slide, the section name large."""
     s = D.slide(dark=True)
@@ -1540,8 +1585,8 @@ def k_progress_rows(D, sl, ctx):
         D.text(s, MX, H - .78, W - 2 * MX, .2, sl["note"], size=7, color=GREY)
 
 
-KINDS = {"cover": k_cover, "contents": k_contents, "staffing": k_staffing, "design_grid": k_design_grid, "build": k_build, "upcoming": k_upcoming, "roadmap": k_roadmap, "critical": k_critical, "houses": k_houses, "build_phases": k_build_phases, "house_agenda": k_house_agenda, "divider": k_divider, "decisions": k_decisions, "slips": k_slips, "design_cards": k_design_cards, "decisions_big": k_decisions_big, "design_status": k_design_status, "design_simple": k_design_simple, "design_steps": k_design_steps, "design_lots": k_design_lots, "focus": k_focus, "envplan": k_envplan, "progress_rows": k_progress_rows}
-TOC = {"staffing": "Organization and staffing", "design_grid": "Design per House", "design_cards": "Design per House", "design_status": "Design per House", "design_simple": "Design per House", "design_steps": "Design per House", "design_lots": "Design per House", "build": "Build progress", "upcoming": "Coming up", "roadmap": "Road to go-live", "critical": "Critical path to go-live", "houses": "Order of the Houses", "build_phases": "Build progress", "house_agenda": "Demos and trainings", "divider": "Appendix", "decisions": "Latest decisions", "decisions_big": "What we decided", "slips": "What has slipped", "focus": "MFE and microservices", "envplan": "Testing environments", "progress_rows": "Main workstreams"}
+KINDS = {"cover": k_cover, "contents": k_contents, "staffing": k_staffing, "design_grid": k_design_grid, "build": k_build, "upcoming": k_upcoming, "roadmap": k_roadmap, "critical": k_critical, "houses": k_houses, "build_phases": k_build_phases, "house_agenda": k_house_agenda, "divider": k_divider, "decisions": k_decisions, "slips": k_slips, "design_cards": k_design_cards, "decisions_big": k_decisions_big, "design_status": k_design_status, "design_simple": k_design_simple, "design_steps": k_design_steps, "design_lots": k_design_lots, "focus": k_focus, "envplan": k_envplan, "progress_rows": k_progress_rows, "validation_grid": k_validation_grid}
+TOC = {"staffing": "Organization and staffing", "design_grid": "Design per House", "design_cards": "Design per House", "design_status": "Design per House", "design_simple": "Design per House", "design_steps": "Design per House", "design_lots": "Design per House", "build": "Build progress", "upcoming": "Coming up", "roadmap": "Road to go-live", "critical": "Critical path to go-live", "houses": "Order of the Houses", "build_phases": "Build progress", "house_agenda": "Demos and trainings", "divider": "Appendix", "decisions": "Latest decisions", "decisions_big": "What we decided", "slips": "What has slipped", "focus": "MFE and microservices", "envplan": "Testing environments", "progress_rows": "Main workstreams", "validation_grid": "Validations per House"}
 
 
 def _toc(slides):
