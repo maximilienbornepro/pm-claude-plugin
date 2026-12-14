@@ -670,7 +670,7 @@ def k_build_phases(D, sl, ctx):
         D.text(s, MX, by + .1, 4, .22, okta.get("label", "Okta on Dev test"), size=8, caps=True, track=2, light=False, color="B87700")
         D.text(s, MX, by + .34, 5.3, .5, okta["text"], size=13, light=False, line=1.1)
         if okta.get("sub"):
-            D.text(s, MX, by + .64, 5.3, .25, okta["sub"], size=8.5, color=GREY)
+            D.text(s, MX, by + .64, 4.75, .35, okta["sub"], size=8, color=GREY, line=1.05)
         if okta.get("warn"):  # a blocking point on top of Okta, in red
             D.text(s, MX, by + .62, 5.4, .35, okta["warn"], size=8, light=False, color=RED, line=1.1)
         logos = Path(ctx["mdir"]) / "logos"
@@ -1248,6 +1248,8 @@ def k_design_lots(D, sl, ctx):
             return (["Presented", "Validated"], "", "")
         if st in ("presented", "in_correction", "partially_validated"):
             return (["In validation"], "Presented", f"on {date}" if date else "")
+        if (sl.get("spec_override") or {}).get(house):  # state given by the deck (status point or call)
+            return tuple(sl["spec_override"][house])
         if house in (sl.get("specs_not_planned") or {}):  # this House does not validate the specifications
             return (["Not planned"], sl["specs_not_planned"][house], "")
         if house in sl.get("specs_in_validation", []):  # being prepared, presentation planned
@@ -1567,12 +1569,25 @@ def k_progress_rows(D, sl, ctx):
     D.line(s, MX, y + .24, W - MX, y + .24, INK, .5)
     y += .34
     rows = sl["rows"]; nrow = sum(1 for r in rows if not r.get("group")); ng = len(rows) - nrow
-    rh = min(.42, (H - .75 - y - ng * gh) / max(1, nrow))
+    tight = sl.get("tight_groups", []); grp = None
+    small = [r for r in rows if not r.get("group") and r.get("_g") in tight]
+    for r in rows:  # tag each row with its group, for the tight groups
+        if r.get("group"):
+            grp = r["group"]
+        else:
+            r["_g"] = grp
+    n_small = sum(1 for r in rows if not r.get("group") and r.get("_g") in tight)
+    n_lev = sum(1 for r in rows if r.get("lever"))
+    LEV = sl.get("lever_h", .32)  # extra height of a lever line under an at-risk workstream
+    rh = min(.42, (H - .75 - y - ng * gh - n_lev * LEV - n_small * -0.0) / max(1, nrow))
+    rs = sl.get("tight_h", .27)  # rows of the tight groups
+    rh = min(.42, (H - .75 - y - ng * gh - n_lev * LEV - n_small * rs) / max(1, nrow - n_small))
     for r in rows:
         if r.get("group"):
             D.text(s, MX, y + .04, 5, .2, r["group"], size=7, caps=True, track=2, light=False, color=GREY)
             y += gh
             continue
+        row_h = rs if r.get("_g") in tight else rh
         D.text(s, nx, y, 6.4, rh, [[(r["name"] + "  ", {"size": fs, "light": False}), (r.get("note", ""), {"size": ns, "color": GREY})]], line=1.1)
         p = max(0, min(100, r["pct"]))
         D.rect(s, bx, y + .07, bw, .09, "EDEDED")
@@ -1591,8 +1606,15 @@ def k_progress_rows(D, sl, ctx):
                 D.rect(s, rx, y + .015, .17, .15, RC[0] if at else None, None if at else RC[0], .75, MSO_SHAPE.ISOSCELES_TRIANGLE)
                 D.text(s, rx, y + .04, .17, .13, "!", size=6, color=WHITE if at else RC[0], light=False, align="c", anchor="m")
             D.text(s, rx + .25, y, 1.6, .25, RC[1], size=fs - .5, color=RC[0], light=r["risk"] == "on_track")
-        D.line(s, MX, y + rh - .06, W - MX, y + rh - .06, "F0F0F0", .5)
-        y += rh
+        if r.get("lever"):  # why it is at risk and the lever, under the line
+            why, how = r["lever"]
+            D.rect(s, MX, y + row_h - .07, W - 2 * MX, LEV - .06, "FBEDEB")
+            D.text(s, MX + .1, y + row_h - .05, W - 2 * MX - .2, LEV - .08,
+                   [[("Why  ", {"size": 7, "caps": True, "track": 1.2, "color": RED, "light": False}), (why + "   ", {"size": 7.3, "color": INK}),
+                     ("Lever  ", {"size": 7, "caps": True, "track": 1.2, "color": RED, "light": False}), (how, {"size": 7.3, "color": INK})]], line=1.05)
+            y += LEV
+        D.line(s, MX, y + row_h - .06, W - MX, y + row_h - .06, "F0F0F0", .5)
+        y += row_h
     if sl.get("note"):
         D.text(s, MX, H - .78, W - 2 * MX, .2, sl["note"], size=7, color=GREY)
 
