@@ -1640,6 +1640,71 @@ def k_design_houses(D, sl, ctx):
         if small:
             D.text(s, MX + 1.4, uy + .32, W - 2 * MX - 1.4, .22, small, size=8, color=GREY)
 
+
+def k_tech_rows(D, sl, ctx):
+    """Technical follow-up in the couture style: one line per topic, grouped by domain (taken from technical.yml),
+    with the topic, a status pill, the situation, the lever and the due date. Paginates on its own: one slide per
+    page of about 7.5 inches of rows, the title repeated with « (continued) »."""
+    import yaml as _y
+    items = _y.safe_load((Path(ctx["mdir"]) / sl.get("source", "technical.yml")).read_text(encoding="utf-8"))["items"]
+    lang = ctx.get("lang", "en")
+    f = (lambda it, k: it.get(f"{k}_fr") or it.get(k, "")) if lang == "fr" else (lambda it, k: it.get(k, ""))  # noqa: E731
+    only = sl.get("domains")
+    items = [it for it in items if not only or it.get("domain") in only]
+    ST = {"decided": ("Decided", "1E6B3A"), "under_control": ("Under control", "1E6B3A"), "in_progress": ("In progress", "D98E04"),
+          "under_discussion": ("Under discussion", "8C8C8C"), "to_define": ("To define", "A6A6A6"), "to_do": ("To do", "A6A6A6"),
+          "at_risk": ("At risk", RED), "blocked": ("Blocked", RED)}
+    cols = [("Topic", 2.1), ("Status", 1.15), ("Situation", 4.6), ("Lever", 2.95), ("Due", 1.03)]
+    top0 = 1.95; bottom = H - .75
+
+    def est(it):  # estimated height of a row from its longest text
+        lines = 1
+        for (k, w) in (("situation", 4.6), ("lever", 2.95), ("topic", 2.1)):
+            t = f(it, k) or ""
+            per = int(w * (15 if k == "topic" else 21))
+            lines = max(lines, -(-len(t.replace("\n- ", "; ").lstrip("- ")) // per))
+        return .14 + lines * .13
+
+    pages, cur, h, dom = [], [], 0, None
+    for it in items:
+        need = est(it) + (.32 if it.get("domain") != dom else 0)
+        if cur and h + need > bottom - top0:
+            pages.append(cur); cur, h, dom = [], 0, None
+            need = est(it) + .32
+        cur.append(it); h += need; dom = it.get("domain")
+    if cur:
+        pages.append(cur)
+    for pi, page in enumerate(pages):
+        s = D.slide()
+        D.frame(s, sl.get("section", "Technical follow-up"), sl.get("src", "technical.yml"))
+        D.title(s, sl.get("title", "Technical situation") + ("" if pi == 0 else " (continued)"))
+        x = MX; y = top0 - .3
+        for name, w in cols:
+            D.text(s, x, y, w, .2, name, size=6.5, caps=True, track=1.5, color=GREY)
+            x += w
+        D.line(s, MX, top0 - .06, W - MX, top0 - .06, INK, .5)
+        y = top0; dom = None
+        for it in page:
+            if it.get("domain") != dom:
+                dom = it.get("domain")
+                D.text(s, MX, y + .02, W - 2 * MX, .22, f(it, "domain"), size=7.5, caps=True, track=2, light=False)
+                y += .32
+            rh = est(it); x = MX
+            D.text(s, x, y, cols[0][1] - .15, rh, f(it, "topic"), size=8, light=False, line=1.05); x += cols[0][1]
+            lab, col = ST.get(it.get("status"), (it.get("status", ""), GREY))
+            if lang == "fr":
+                lab = {"Decided": "Décidé", "Under control": "Maîtrisé", "In progress": "En cours", "Under discussion": "En discussion",
+                       "To define": "À définir", "To do": "À faire", "At risk": "À risque", "Blocked": "Bloqué"}.get(lab, lab)
+            pw = .2 + .055 * len(lab)
+            D.rect(s, x, y + .01, pw, .17, col, None, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+            D.text(s, x, y + .01, pw, .17, lab, size=6.3, color=WHITE, light=False, align="c", anchor="m"); x += cols[1][1]
+            D.text(s, x, y, cols[2][1] - .2, rh, (f(it, "situation") or "").lstrip("- ").replace("\n- ", "; "), size=7, line=1.08); x += cols[2][1]
+            D.text(s, x, y, cols[3][1] - .2, rh, f(it, "lever") or "", size=7, color=GREY, line=1.08); x += cols[3][1]
+            due = f(it, "due") or ""
+            D.text(s, x, y, cols[4][1], rh, _dated(due, 7.5) if any(c.isdigit() for c in due) else due, size=7.5)
+            y += rh
+            D.line(s, MX, y - .04, W - MX, y - .04, "EDEDED", .5)
+
 def _icon_doc(D, s, x, y, col=INK):
     """pictogram for a specification: a page with three text lines"""
     D.rect(s, x + .03, y - .03, .18, .24, None, col, .75)
@@ -1898,7 +1963,7 @@ def k_progress_rows(D, sl, ctx):
         D.text(s, MX, H - .78, W - 2 * MX, .2, sl["note"], size=7, color=GREY)
 
 
-KINDS = {"cover": k_cover, "contents": k_contents, "staffing": k_staffing, "design_grid": k_design_grid, "build": k_build, "upcoming": k_upcoming, "roadmap": k_roadmap, "critical": k_critical, "houses": k_houses, "build_phases": k_build_phases, "house_agenda": k_house_agenda, "divider": k_divider, "decisions": k_decisions, "slips": k_slips, "design_cards": k_design_cards, "decisions_big": k_decisions_big, "design_status": k_design_status, "design_simple": k_design_simple, "design_steps": k_design_steps, "design_lots": k_design_lots, "design_houses": k_design_houses, "focus": k_focus, "envplan": k_envplan, "progress_rows": k_progress_rows, "validation_grid": k_validation_grid}
+KINDS = {"cover": k_cover, "contents": k_contents, "staffing": k_staffing, "design_grid": k_design_grid, "build": k_build, "upcoming": k_upcoming, "roadmap": k_roadmap, "critical": k_critical, "houses": k_houses, "build_phases": k_build_phases, "house_agenda": k_house_agenda, "divider": k_divider, "decisions": k_decisions, "slips": k_slips, "design_cards": k_design_cards, "decisions_big": k_decisions_big, "design_status": k_design_status, "design_simple": k_design_simple, "design_steps": k_design_steps, "design_lots": k_design_lots, "design_houses": k_design_houses, "tech_rows": k_tech_rows, "focus": k_focus, "envplan": k_envplan, "progress_rows": k_progress_rows, "validation_grid": k_validation_grid}
 TOC = {"staffing": "Organization and staffing", "design_grid": "Design per House", "design_cards": "Design per House", "design_status": "Design per House", "design_simple": "Design per House", "design_steps": "Design per House", "design_lots": "Design per House", "build": "Build progress", "upcoming": "Coming up", "roadmap": "Road to go-live", "critical": "Critical path to go-live", "houses": "Order of the Houses", "build_phases": "Build progress", "house_agenda": "Demos and trainings", "divider": "Appendix", "decisions": "Latest decisions", "decisions_big": "What we decided", "slips": "What has slipped", "focus": "MFE and microservices", "envplan": "Testing environments", "progress_rows": "Main workstreams", "validation_grid": "Validations per House"}
 
 

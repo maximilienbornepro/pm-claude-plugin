@@ -12,6 +12,7 @@ The map lives in profiles/<mission>/livrables.json:
        {"file": "04 - Planning/Planning_<tag>.xlsx",   "from": "planning"},                # Gantt Excel
        {"file": "Steering/03 - Suivi technique/Technical_follow-up_<tag>.xlsx", "from": "deliverables", "kind": "technical"},
        {"file": "10 - CR/Weekly_CR_<tag>.html",        "from": "cr", "input": "cr/*_weekly.en.json", "lang": "en"},  # latest weekly CR
+       {"file": "Planning_<tag>.pptx",                 "from": "couture", "deck": "planning-couture.json"},  # couture deck
        {"file": "07 - Architecture/x.html",            "from": "manual"}]}                 # listed, not generated
 
 Sources: dossier/dossier.json, gate.yml, planning.json, office-templates.json (all in the mission folder).
@@ -122,6 +123,10 @@ def build_one(M, it, out, tmp):
             cmd += ["--deck", it["deck"]]
         if it.get("only"):
             cmd += ["--only", ",".join(it["only"])]
+        run(cmd)
+    elif src == "couture":
+        # a deck in the couture style (dossier/couture.py), from its own JSON in the mission's dossier folder
+        cmd = [py_with("pptx"), DOSSIER / "couture.py", M.name, "--deck", it["deck"], "--pptx", out]
         run(cmd)
     elif src == "office":
         py = py_with("openpyxl")
