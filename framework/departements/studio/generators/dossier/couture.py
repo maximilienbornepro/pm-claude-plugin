@@ -1434,8 +1434,10 @@ def k_envplan(D, sl, ctx):
     cards = sl.get("cards", [])
     if cards:  # one card per environment, one pastille per line
         n = len(cards); gap = .3; cw = (W - 2 * MX - (n - 1) * gap) / n
-        y0 = y + (.2 if sl.get("legend_top") else .45); ch = H - .7 - y0
-        ly0 = 1.32 if sl.get("legend_top") else y0 - .3  # legend beside the title when space is short
+        lb = sl.get("legend_bottom")
+        y0 = y + (.2 if (sl.get("legend_top") or lb) else .45); ch = H - (.95 if lb else .7) - y0
+        # legend above the cards, beside the title when space is short, or centred under the cards
+        ly0 = H - .82 if lb else (1.32 if sl.get("legend_top") else y0 - .3)
         for i, c in enumerate(cards):
             x = MX + i * (cw + gap)
             D.rect(s, x, y0, cw, ch, None, LINE, .75)
@@ -1460,7 +1462,7 @@ def k_envplan(D, sl, ctx):
         lg = [("ok", "in place"), ("wait", "expected on the date shown"), ("miss", "missing, to obtain")]
         if any(r.get("s") == "open" for c in cards for r in c["rows"]):
             lg.append(("open", "open, no date or owner"))
-        lx_ = W - MX - 1.55 * len(lg)
+        lx_ = (W - 1.55 * len(lg)) / 2 + .2 if lb else W - MX - 1.55 * len(lg)
         for j, (st, lab) in enumerate(lg):
             xx = lx_ + j * 1.55
             if st == "ok":
