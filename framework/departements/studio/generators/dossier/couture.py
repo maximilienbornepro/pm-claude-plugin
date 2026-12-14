@@ -652,6 +652,9 @@ def k_build_phases(D, sl, ctx):
         qcol = GREEN if pq == 100 else ORANGE if pq else GREYD
         lab = {GREEN: "Done", ORANGE: "In progress"}
         r1, r2 = ly + .42, ly + .95
+        BAND = "F3F3F3"  # alternating rows: build column grey then white, milestones column white then grey
+        D.rect(s, lx - .08, r1 - .1, lw + .1, .5, BAND)
+        D.rect(s, rx - .08, r2 - .1, lw + .1, .5, BAND)
         bar_row(lx, r1, lw, _icon_blocks, "Development", dcol, lab.get(dcol, "To do"), pd)
         bar_row(lx, r2, lw, _icon_doc, "QA", qcol, m.get("qa_label") or lab.get(qcol, "To do"), pq)
         if m.get("on_devtest"):
@@ -1329,6 +1332,7 @@ def k_design_lots(D, sl, ctx):
             D.text(s, lx, ly, lw, .25, [[(f"Lot {li + 1}   ", {"size": 8, "caps": True, "track": 2, "light": False}), (lots_h.get(house, {}).get(str(li + 1), lots[str(li + 1)]), {"size": 8, "color": GREY})]])
             m = items.get(ids[mi]) or {}; c = items.get(ids[ci]) or {}
             ov = (sl.get("override") or {}).get(house, {})  # statuses given by the design lead override the actions file
+            D.rect(s, lx - .06, ly + (.26 if li == 0 else .68), lw + .06, .4, "F3F3F3")  # alternating rows, inverted per lot
             row(lx, ly + .36, lw, _icon_screen, "Detail design", tuple(ov[f"l{li + 1}d"]) if f"l{li + 1}d" in ov else design_state(m.get("status"), date_of(m)))
             row(lx, ly + .78, lw, _icon_blocks, "Finalised components", tuple(ov[f"l{li + 1}c"]) if f"l{li + 1}c" in ov else comp_state(c.get("status"), date_of(c)))
             if li == 0:
