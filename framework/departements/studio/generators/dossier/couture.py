@@ -1856,8 +1856,18 @@ def k_envplan(D, sl, ctx):
             D.text(s, x + .22, y0 + .16, cw - .4, .25, c["h"], size=8, caps=True, track=2, light=False)
             D.text(s, x + .22, y0 + .38, cw - .4, .22, c.get("sub", ""), size=7.5, color=GREY)
             yy = y0 + sl.get("card_top", .66)
+            own = any(r.get("o") or r.get("by") for r in c["rows"])  # owner and latest date, in two columns on the right
+            ow, bw = (1.25, .62) if own else (0, 0)
+            tw = cw - .7 - (ow + bw + .15 if own else 0)
+            if own:  # column heads on the line of the card title
+                D.text(s, x + cw - .2 - bw - ow, y0 + .17, ow, .2, "Owner", size=6, caps=True, track=1.5, color=GREY)
+                D.text(s, x + cw - .2 - bw, y0 + .17, bw, .2, "By", size=6, caps=True, track=1.5, color=GREY)
             for r in c["rows"]:
                 st = r.get("s", "wait")
+                if own:
+                    D.text(s, x + cw - .2 - bw - ow, yy - .01, ow - .05, .25, r.get("o", "To confirm"), size=7.5, light=False)
+                    by = r.get("by", "To confirm")
+                    D.text(s, x + cw - .2 - bw, yy - .01, bw, .25, _dated(by, 7.5) if any(ch_.isdigit() for ch_ in by) else by, size=7.5)
                 if st == "ok":
                     _check(D, s, x + .22, yy + .01)
                 elif st == "miss":  # missing, to obtain: an exclamation mark in the circle, not red
@@ -1868,9 +1878,10 @@ def k_envplan(D, sl, ctx):
                     D.text(s, x + .22, yy + .01, .17, .17, "!", size=7.5, color=RED, light=False, align="c", anchor="m")
                 else:
                     _check(D, s, x + .22, yy + .01, ok=False)
-                D.text(s, x + .5, yy - .02, cw - .7, .25, [[(r["t"], {"size": 8.5, "light": False}),
+                D.text(s, x + .5, yy - .02, tw, .25, [[(r["t"], {"size": 8.5, "light": False}),
                                                          ((" " + r["d"]) if r.get("d") else "", {"size": 7.5, "color": RED if st == "open" else GREY})]])
-                yy += sl.get("card_row", .27) + (.1 if len(r["t"]) + len(r.get("d", "")) > (cw - .7) * 20 else 0)
+                nl = -(-(len(r["t"]) + len(r.get("d", ""))) // int(tw * 25))
+                yy += sl.get("card_row", .27) + .12 * max(0, nl - 1)
         lg = [("ok", "in place"), ("wait", "expected on the date shown"), ("miss", "missing, to obtain")]
         if any(r.get("s") == "open" for c in cards for r in c["rows"]):
             lg.append(("open", "open, no date or owner"))
