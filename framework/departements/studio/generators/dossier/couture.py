@@ -1392,6 +1392,15 @@ def k_envplan(D, sl, ctx):
         while k <= z:  # drawn first, so that the bars stay whole on top of them
             D.line(s, X(k), top + .36, X(k), yend, "F0F0F0" if k.weekday() < 5 else "E2E2E2", .4)
             k += dt.timedelta(days=1)
+    if sl.get("sprints"):  # sprint band under the dates: real sprints dark grey, projected ones light grey
+        sy = top + .4
+        for nm, a1, z1, proj in sl["sprints"]:
+            x0, x1 = max(gx0, X(d(a1))), min(gx1, X(d(z1) + dt.timedelta(days=1)))
+            if x1 <= x0:
+                continue
+            D.rect(s, x0 + .01, sy, x1 - x0 - .02, .17, "E4E4E4" if proj else "9A9A9A")
+            D.text(s, x0, sy, x1 - x0, .17, nm, size=6.3, color=GREY if proj else WHITE, light=False, align="c", anchor="m")
+        top += .22
     y = top + .48
     for ln in sl["lanes"]:
         if ln.get("group"):
