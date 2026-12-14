@@ -96,3 +96,10 @@ pas de référence à des tickets dans les libellés ; détails factuels au pré
 - Il ne modifie ni la base « Sujets » ni une autre page Notion.
 - Il n'écrit pas le fichier Office sans validation en session, et jamais s'il a été touché le jour même.
 - Il n'envoie ni mail, ni message, ni mention : personne n'est notifié.
+
+## Ce qui entre dans le registre des risques
+
+Rien n'y est ajouté de façon automatique, et jamais à partir d'un message Teams : un nouveau risque vient d'une demande
+de l'utilisateur ou d'un compte rendu de réunion qu'il a validé, proposé d'abord en séance. Le registre reste court :
+les risques voisins sont regroupés en une seule ligne (titre, mitigation, détail réécrits), un risque dépassé ou
+fermé en sort, et tout texte nouveau ou réécrit passe par `framework/lib/gpt_rewrite.py actions` avant publication.

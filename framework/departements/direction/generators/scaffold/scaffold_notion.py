@@ -111,7 +111,7 @@ def emit_plan(mission, rows, missing, databases=None, solution="notion"):
     return plan
 
 
-_EX_KEYS = ("sujets", "workstreams", "activites", "risques", "exemples")
+_EX_KEYS = ("sujets", "workstreams", "activites", "risques", "contacts", "exemples")
 
 
 def _db_block(db_key, databases, solution="notion"):

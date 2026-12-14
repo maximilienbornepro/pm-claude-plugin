@@ -42,6 +42,21 @@ couloirs) : impossible qu'elles divergent. Idem pour le Gantt Excel.
   Un statut autre que OK **doit** avoir un levier (contrôle).
 - Excel : police **Calibri** partout (ou `theme.xlsx_font`) ; colonnes facultatives `owner` (Porteur), `team` (Équipe), `entity` (Entité), `progress` (0..1) sur les éléments.
 
+## Éléments liés au fichier d'actions (one-pager)
+
+Un élément du planning peut prendre sa date dans `deliverables.yml`, pour que la slide Planning dise la même chose que
+les slides d'actions, de build et de QA :
+- `"from_action": "A-074"` : jalon daté à la date revue (sinon la Baseline) de l'action ; barre : fin à cette date ;
+- `"from_action_start": "A-0xx"` : début de la barre à la date de cette autre action ;
+- `"from_qa": 2` : barre de QA sur Dev test de la phase 2, depuis son action « QA on Dev test » pendant deux semaines,
+  arrêtée le jour ouvré avant le passage en STG Live (P-015), même calcul que la slide QA.
+`onepager.bind(data, mdir)` applique ces liens au rendu (pptx et html) ; `planning.json` n'est pas modifié et reste la
+référence pour tout le reste. Chaque écart entre `planning.json` et les actions est affiché au rendu (`[planning] ...`)
+et listé par `onepager.check(data, mdir)` : on reporte alors la date dans `planning.json` pour que le Gantt suive.
+Dans une slide `onepager`, `"hide_items": [ids]` masque des éléments remplacés par une autre ligne (le Gantt les garde).
+Ne jamais lier ni modifier les éléments lus par les slides de build et de QA (`kpi_data` : ligne `highlight` par maison,
+P-015, P-050 à P-053, releases, go-lives, sprints) : leur rendu doit rester identique.
+
 ## Usage
 ```bash
 python3 framework/pm.py run planning <mission>                          # relecture markdown + contrôles
@@ -51,6 +66,29 @@ python3 framework/pm.py run planning <mission> --xlsx g.xlsx --template mon_temp
 python3 framework/pm.py run planning <mission> --json                   # données + échéances + contrôles
 ```
 Sans profil, le générateur prend `planning.example.json` (projet fictif) : `pm run planning demo`.
+
+## L'Excel est le fichier qu'on édite
+Le Gantt Excel (`--xlsx`) est le fichier que l'équipe modifie. Tout le reste en découle :
+
+```bash
+# 1. on modifie le Gantt Excel (tâches, dates, porteurs, avancement), puis :
+python3 framework/pm.py run planning <mission> --from-xlsx "<drive>/04 - Planning/Planning_<MISSION>.xlsx"
+#    -> planning.json mis à jour (tâches mises à jour, ajoutées, supprimées ; libellé renommé = même tâche)
+# 2. dossier projet (HTML + PPTX) : les slides gantt « from_planning » se redessinent seules
+python3 framework/pm.py run dossier <mission> --build
+# 3. PowerPoint du planning, au format du dossier
+python3 framework/departements/studio/generators/dossier/dossier.py <mission> --pptx "<drive>/04 - Planning/Planning_<MISSION>.pptx" --only <ids des slides planning>
+```
+
+- `--from-xlsx` lit les lignes 8 à 127 (section B, tâche E, équipe F, porteur G, entité H, avancement I,
+  début J, fin K). Les champs de mise en page de planning.json (`row`, `note`, `band`...) sont conservés.
+- Slides du dossier (`kind: "gantt"`) alimentées par le planning : `"from_planning": {"lanes": [noms de couloirs]}`.
+  Une slide par phase (ex. Design, Specs & build, Tests in sandbox, Final environments), qui doit tenir sur
+  une slide. Par défaut la fenêtre se cale sur la période de la phase (semaines entières, go-live proche
+  inclus) : les mois vides disparaissent, les mois chargés prennent la place. `"start"` / `"end"` forcent
+  une fenêtre. Échelle au jour (un repère par jour, la date de chaque lundi), vacances en bande
+  (`holidays` de planning.json, à défaut les `onepager.shades` nommées), libellés de ligne courts (le détail
+  reste dans l'Excel), notes « to plan » en rouge.
 
 ## Contrôles (affichés à chaque rendu)
 Dates hors fenêtre, fin avant début, libellés en double, statut inconnu, levier manquant.

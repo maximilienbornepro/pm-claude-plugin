@@ -16,6 +16,7 @@
   "skills": [
     "./framework/departements/direction/skills",
     "./framework/departements/planification/skills",
+    "./framework/departements/communication/skills",
     "./framework/charte/skills"
   ],
   "agents": [

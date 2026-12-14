@@ -33,3 +33,14 @@ ne règle que ce que la slide ajoute : titre, sur-titre, légende, libellés.
   « À risque », « Bloqué »).
 - **Casse normale partout** (décision du 26/11/2026) : sur-titres, en-têtes de tableau, légendes, titres de
   section, pied de page. Jamais de texte en capitales, ni tapé ni par style. Français, accents corrects.
+
+## Passage systématique par ChatGPT
+
+Tout texte écrit ou modifié dans un livrable passe par ChatGPT avant d'être publié : textes des slides (PowerPoint et
+decks du dossier), lignes du fichier d'actions (onglets Actions, Decisions, Information) et RIDA. Outil :
+`python3 framework/lib/gpt_rewrite.py <slides|actions> textes.json sortie.json --report rapport.md`
+(clé dans la variable d'environnement `OPENAI_API_KEY`, jamais écrite dans un fichier ; si elle manque, la demander).
+Le script refuse toute reformulation qui change une date, un chiffre, un nom ou le sens (« still », « not »,
+« to confirm »...) et garde alors le texte d'origine. Relire ensuite le rapport, écarter ce qui sonne faux (sigle ou
+chiffre en tête de phrase, jargon comme « post-migration »), puis montrer l'avant / après à l'utilisateur pour tout
+changement du fichier d'actions avant de le publier.

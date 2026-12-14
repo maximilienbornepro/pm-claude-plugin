@@ -35,14 +35,28 @@ C = {
 }
 # Levels, statuses, RACI and workstream status: one colour per meaning, everywhere.
 LEVEL = {"l1": "EEE8DF", "l2": C["sable"], "l3": C["taupe"], "l4": C["bordeaux"]}
-PILL = {"ok": (C["sauge"], C["encre"]), "cours": (C["sable"], C["encre"]), "risque": (C["taupe"], C["encre"]),
-        "bloque": (C["bordeaux"], C["blanc"]), "afaire": (C["voile"], C["encre"]), "fait": (C["noir"], C["blanc"])}
+# Statuses must read apart at a glance: to do = white, in progress = blue, at risk = red, blocked = black.
+PILL = {"ok": (C["sauge"], C["encre"]), "cours": ("2F5D8A", C["blanc"]), "risque": ("B3261E", C["blanc"]),
+        "bloque": (C["noir"], C["blanc"]), "afaire": (C["blanc"], C["gris"]), "fait": (C["noir"], C["blanc"])}
 STATUS = {"v": "7E9A6E", "j": "D9B44A", "o": "C9803A", "r": C["bordeaux"]}
 RACI = {"R": (C["noir"], C["blanc"]), "A": (C["bordeaux"], C["blanc"]), "C": (C["sable"], C["encre"]), "I": (C["voile"], C["gris"])}
 HEAT = {0: None, .5: C["e1"], 1: C["sable"]}
 
 # Light sans-serif, never serif. Windows falls back to Segoe UI Light if Helvetica Neue is missing.
 F_LIGHT, F_THIN, F_REG = "Helvetica Neue Light", "Helvetica Neue Thin", "Helvetica Neue"
+BOLD_FLAG = False  # True when the deck's font family has no separate bold face name (e.g. Montserrat)
+
+
+def set_fonts(fonts):
+    """Deck-level typography, e.g. {"light": "Montserrat", "regular": "Montserrat", "bold_flag": true}.
+    Without it the charter fonts (Helvetica Neue Light / Thin / regular) stay."""
+    global F_LIGHT, F_THIN, F_REG, BOLD_FLAG
+    if not fonts:
+        return
+    F_LIGHT = fonts.get("light", F_LIGHT)
+    F_THIN = fonts.get("thin", fonts.get("light", F_THIN))
+    F_REG = fonts.get("regular", F_REG)
+    BOLD_FLAG = bool(fonts.get("bold_flag", False))
 
 # Labels (eyebrows, headers, legends, section titles) are written in sentence case with light tracking.
 # Set CAPS = True to go back to spaced small capitals (validated choice 26/11/2026: sentence case).
@@ -186,8 +200,9 @@ class Deck:
             if not ph.has_text_frame or not ph.text_frame.text.strip():
                 ph._element.getparent().remove(ph._element)
 
-    def set_theme_fonts(self, major=F_LIGHT, minor=F_LIGHT):
+    def set_theme_fonts(self, major=None, minor=None):
         """Theme fonts = charter fonts, so text added by hand in PowerPoint matches the deck."""
+        major, minor = major or F_LIGHT, minor or F_LIGHT
         from pptx.opc.constants import RELATIONSHIP_TYPE as RT
         theme = self.prs.slide_master.part.part_related_by(RT.THEME)
         xml = theme.blob.decode("utf-8")
@@ -201,9 +216,10 @@ class Deck:
         self.prs.save(str(out))
 
     # ── primitives (all coordinates in cq) ──
-    def text(self, s, x, y, w, h, content, size=1.0, color="encre", font=F_LIGHT, align="l", spacing=0.0,
-             caps=False, anchor="t", line=1.15, link=None, bold_font=F_REG, para_space=0.0, name=None, tf=None):
+    def text(self, s, x, y, w, h, content, size=1.0, color="encre", font=None, align="l", spacing=0.0,
+             caps=False, anchor="t", line=1.15, link=None, bold_font=None, para_space=0.0, name=None, tf=None):
         """content: str (with **bold**), or list of paragraphs, each a str or a list of (text, opts) runs."""
+        font, bold_font = font or F_LIGHT, bold_font or F_REG
         if tf is None:
             tb = s.shapes.add_textbox(cq(x), cq(y), cq(w), cq(h))
             tf = tb.text_frame
@@ -235,7 +251,8 @@ class Deck:
                 rsize, sp, rcaps = label_style(o.get("size", size), o.get("spacing", spacing), o.get("caps", caps))
                 rPr = r._r.get_or_add_rPr()
                 rPr.set("cap", "all" if rcaps else "none")  # override layout styles (e.g. section header caps)
-                rPr.set("b", "0")  # weight comes from the font face, never from the layout's bold
+                # weight comes from the font face, never from the layout's bold (unless the family needs the flag)
+                rPr.set("b", "1" if BOLD_FLAG and (o.get("bold") or o.get("font") == F_REG) else "0")
                 f = r.font
                 f.name = bold_font if o.get("bold") else o.get("font", font)
                 f.size = Pt(pt_of(rsize))
@@ -325,7 +342,9 @@ class Deck:
             tblPr.remove(sid)
         for j, wd in enumerate(widths):
             tbl.columns[j].width = cq(wd)
-        all_rows = ([[{"runs": [(c.get("h", ""), {"caps": True, "spacing": 2.2, "size": size * .78, "color": "gris", "font": F_REG})],
+        # c["h2"]: a second header line highlighted (ex. the sprint a design lot is needed for)
+        all_rows = ([[{"runs": [(c.get("h", ""), {"caps": True, "spacing": 2.2, "size": size * .78, "color": "gris", "font": F_REG})]
+                       + ([("\n" + c["h2"], {"size": size * .78, "color": "encre", "bold": True, "highlight": c.get("h2fill", C["sable"])})] if c.get("h2") else []),
                        "align": c.get("align", "l"), "fill": c.get("hfill"), "head": True} for c in cols]] if head else []) + rows
         tops, heights, yy = [], [], y
         for i, row in enumerate(all_rows):
@@ -350,7 +369,13 @@ class Deck:
                 tf.word_wrap = True
                 para = tf.paragraphs[0]
                 para.alignment = {"l": PP_ALIGN.LEFT, "c": PP_ALIGN.CENTER, "r": PP_ALIGN.RIGHT}[cell.get("align", "l")]
+                segs = []  # a "\n" inside a cell is a real line break (title then detail, list of actions)
                 for t, o in cell.get("runs", []):
+                    for k, part in enumerate(t.split("\n")):
+                        segs.append((part, o, k > 0))
+                for t, o, brk in segs:
+                    if brk:
+                        para.add_line_break()
                     r = para.add_run()
                     r.text = t
                     rsize, rsp, rcaps = label_style(o.get("size", size), o.get("spacing", 0), o.get("caps", False))
@@ -358,10 +383,22 @@ class Deck:
                         r._r.get_or_add_rPr().set("cap", "all")
                     f = r.font
                     f.name = F_REG if o.get("bold") else o.get("font", F_LIGHT)
+                    if BOLD_FLAG and (o.get("bold") or o.get("font") == F_REG):
+                        f.bold = True
                     f.size = Pt(pt_of(rsize))
                     f.color.rgb = rgb(o.get("color", "encre"))
                     if rsp:
                         r._r.get_or_add_rPr().set("spc", str(int(rsp * 100)))
+                    if o.get("highlight"):  # text highlight (PowerPoint 2019+), after the fill as the schema requires
+                        rp = r._r.get_or_add_rPr(); hl = rp.makeelement(qn("a:highlight"), {})
+                        clr = hl.makeelement(qn("a:srgbClr"), {"val": C.get(o["highlight"], o["highlight"])}); hl.append(clr)
+                        fill = rp.find(qn("a:solidFill"))
+                        (fill.addnext(hl) if fill is not None else rp.insert(0, hl))
+                    if o.get("link"):  # clickable cell text (ex. a Notion topic)
+                        r.hyperlink.address = o["link"]
+                        plain_link(r)
+                # an empty cell would keep the template's 18 pt line and make its row taller than estimated
+                para._p.get_or_add_endParaRPr().set("sz", str(int(pt_of(size) * 100)))
                 bottom = ("encre", 1.0) if hdr else (cell.get("bline") or ("filet", 0.6))
                 top = cell.get("tline")
                 self._borders(tc, top=top, bottom=bottom)

@@ -20,7 +20,7 @@ sujets, CR, weekly report). Il est **transverse** : il ne depend d'aucune missio
 | Fichier `~/.config/pm-framework/` | Contenu |
 |---|---|
 | `omi.env` | `OMI_MCP_KEY=omi_mcp_...` (MCP Omi heberge, lecture seule) |
-| `notion.env` | `NOTION_TOKEN=...` : integration Notion **perso**, reservee a Omi |
+| `notion.env` | *(optionnel)* `NOTION_TOKEN=...` : uniquement pour lancer `--import`/`--unlock` a la main, hors routine. La **tache planifiee** ecrit via le connecteur Notion deja connecte (espace personnel), sans jeton dedie. |
 | `omi-sync-state.json` | `db` (base pro « Notes de reunion »), `perso_db` (base perso), `done`, `perso`, `last`, `last_sync` |
 | `omi-classif.json` | classement `{omi_id: {mission, groupe}}` ecrit par Claude a l'etape 2 |
 | `omi-pending/` | conversations recuperees, en attente de classement |
@@ -32,6 +32,11 @@ python3 -I omi_sync.py --fetch     # 1) nouvelles conversations terminees -> omi
 # 2) Claude classe chaque id dans omi-classif.json : mission (<MISSION>|Autre|Perso|A classer) + groupe
 python3 -I omi_sync.py --import    # 3) pro -> base pro (Categorie Omi) ; Perso / A classer -> base perso
 ```
+
+L'etape 3 ci-dessus suppose un `NOTION_TOKEN` configure (usage manuel/CLI). **Dans la tache planifiee**
+(`framework/departements/communication/routines/omi-sync/SKILL.md`), l'etape 3 est faite directement
+par Claude via le connecteur Notion deja connecte (pas de jeton dedie) : meme logique de fusion et de
+proprietes, detaillee dans le SKILL de la routine.
 
 - **Classement** : indice principal = l'agenda Outlook sur le creneau (reunion pro en cours = pro), puis
   titre, theme et resume Omi. Le travail des autres raconte entre amis est **perso**. En cas de doute :
