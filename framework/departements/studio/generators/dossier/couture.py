@@ -1248,6 +1248,8 @@ def k_design_lots(D, sl, ctx):
             return (["Presented", "Validated"], "", "")
         if st in ("presented", "in_correction", "partially_validated"):
             return (["In validation"], "Presented", f"on {date}" if date else "")
+        if house in (sl.get("specs_not_planned") or {}):  # this House does not validate the specifications
+            return (["Not planned"], sl["specs_not_planned"][house], "")
         if house in sl.get("specs_in_validation", []):  # being prepared, presentation planned
             return (["In progress"], "To present", f"on {date}" if date else "")
         return (["To do"], "Presentation", "date to define")
@@ -1256,6 +1258,12 @@ def k_design_lots(D, sl, ctx):
         """the status beside the element: a pastille and the step reached on the first line, what comes next under it"""
         done, cur, when = state
         cap = lambda t: (t[:1].upper() + t[1:]) if t else t  # noqa: E731
+        if done and done[-1] == "Not planned":  # not planned: grey, with the reason under it
+            D.rect(s, x + .02, y + .03, .13, .13, "A6A6A6", None, shape=MSO_SHAPE.OVAL)
+            D.text(s, x + .21, y - .02, w - .21, .22, "Not planned", size=8, color=GREY, light=False)
+            if cur:
+                D.text(s, x + .21, y + .15, w + .2, .22, cur, size=6.3, color=GREY)
+            return
         if done and done[-1] in ("In progress", "In validation", "In design", "To do"):  # under way orange, to do red
             todo = done[-1] == "To do"
             D.rect(s, x + .02, y + .03, .13, .13, RED if todo else "D98E04", None, shape=MSO_SHAPE.OVAL)
