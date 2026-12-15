@@ -215,8 +215,20 @@ def k_staffing(D, sl, ctx):
             D.text(s, px + .46, yy + .19, cw - .9, .2, "Owner", size=7, color=GREY)
             yy += .43
         if r.get("teams"):  # named sub-teams, one paragraph each, in a single box so that the lines flow
-            paras = [[(lab + ": ", {"size": 7, "light": False}), (names, {"size": 7, "color": INK})] for lab, names in r["teams"]]
+            paras = [[(t[0] + ": ", {"size": 7, "light": False}), (t[1], {"size": 7, "color": INK})] for t in r["teams"]]
             D.text(s, px, yy, cw - .44, 1.0, paras, line=1.25)
+            new_ = [i for i, t in enumerate(r["teams"]) if len(t) > 2 and t[2]]
+            if new_:  # newcomers to the team: pale yellow highlight on their line, as in the actions file
+                from pptx.oxml.ns import qn
+                from lxml import etree
+                tf = s.shapes[-1].text_frame
+                for i in new_:
+                    for run in tf.paragraphs[i].runs:
+                        rpr = run._r.get_or_add_rPr()
+                        for old_ in rpr.findall(qn("a:highlight")): rpr.remove(old_)
+                        hl = etree.SubElement(rpr, qn("a:highlight")); etree.SubElement(hl, qn("a:srgbClr")).set("val", "FFF2A8")
+                        for tag in ("a:uLnTx", "a:uLn", "a:uFillTx", "a:uFill", "a:latin", "a:ea", "a:cs", "a:sym", "a:hlinkClick", "a:hlinkMouseOver", "a:rtl", "a:extLst"):
+                            for el in rpr.findall(qn(tag)): rpr.remove(el); rpr.append(el)
             others = []
         for i, (nm, tag) in enumerate(others[:6]):
             cx = px + (i % 2) * ((cw - .44) / 2); cy = yy + (i // 2) * .21
@@ -282,7 +294,8 @@ def _staff_tile(D, s, r, x, y, cw, rh, ini):
         if not narrow:
             D.text(s, px + d + .1, yy + .19, iw - d - .1, .2, "Owner", size=7, color=GREY)
         yy += (.5 if narrow else .48)
-    teams = [(lab, [n.strip() for n in re.split(r",\s*(?![^()]*\))", names)]) for lab, names in r.get("teams", [])]
+    newt = {t[0] for t in r.get("teams", []) if len(t) > 2 and t[2]}  # teams that just joined: pale yellow band
+    teams = [(t[0], [n.strip() for n in re.split(r",\s*(?![^()]*\))", t[1])]) for t in r.get("teams", [])]
     if narrow and teams:  # no room for avatars: one short line of names
         D.text(s, px, yy, iw, .32, [[(teams[0][0] + " ", {"size": 6.5, "color": GREY}), (", ".join(teams[0][1]), {"size": 6.5})]], line=1.05)
         yy += .34; teams = []
@@ -291,8 +304,11 @@ def _staff_tile(D, s, r, x, y, cw, rh, ini):
         teams.append(("", [p[0] + ("|gap" if p[1] == "gap" else "") for p in loose]))
     one = r.get("one_per_line") or narrow
     for lab, names in teams:
+        if lab in newt:
+            per_ = 1 if one else 2
+            D.rect(s, px - .06, yy - .03, iw + .12, .18 + -(-len(names) // per_) * .23 + .02, "FFF2A8")
         if lab:
-            D.text(s, px, yy, iw, .16, lab, size=6, caps=True, track=1.2, light=False, color=GREY)
+            D.text(s, px, yy, iw, .16, lab + ("  (new)" if lab in newt else ""), size=6, caps=True, track=1.2, light=False, color=GREY)
             yy += .18
         per = 1 if one else 2; cwid = iw / per
         for i, nm in enumerate(names):
