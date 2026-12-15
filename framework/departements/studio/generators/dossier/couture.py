@@ -854,7 +854,7 @@ def k_house_agenda(D, sl, ctx):
         rh = min(.66, (ch - .95) / max(1, len(rows)))
         ry = y + .95 - rh
         for r_, it in enumerate(rows):
-            ry += rh + (.42 if r_ and rows[r_ - 1].get("warn") else 0)  # room for the red stake of the row above
+            ry += rh + ((.07 + .085 * -(-len(rows[r_ - 1]["warn"]) // int((cw - 1.1) * 14.5))) if r_ and rows[r_ - 1].get("warn") else 0)  # room for the red stake of the row above
             ICON[it["k"]](D, s, x + .3, ry + .02)
             D.text(s, x + .72, ry - .04, cw - 1.3, .25, it["t"], size=9.5, light=False, color=INK)
             D.text(s, x + .72, ry + .19, cw - 1.3, .22, [[(it["d"], {"size": 8.5, "light": False, "bold": True}), ((", " + it["h"]) if it.get("h") else "", {"size": 8.5, "color": INK})]])
