@@ -11,6 +11,7 @@ from pathlib import Path
 from pptx import Presentation
 from pptx.util import Emu, Pt
 from pptx.dml.color import RGBColor
+from pptx.enum.dml import MSO_LINE_DASH_STYLE
 from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 
@@ -1821,6 +1822,13 @@ def k_envplan(D, sl, ctx):
             D.text(s, x0, sy, x1 - x0, .17, nm, size=6.3, color=GREY if proj else WHITE, light=False, align="c", anchor="m")
         top += .22
     y = top + .48
+    yl = y + sum(.35 if ln.get("group") else lh for ln in sl["lanes"])
+    for al in ([] if co else sl.get("alerts", [])):  # a red thread: a slip to plan for, with the window it may take
+        ax0 = X(d(al["date"])); ax1 = X(d(al.get("end", al["date"])) + dt.timedelta(days=1))
+        if al.get("end"):
+            D.rect(s, ax0, y - .04, ax1 - ax0, yl - y + .04, "FBEBCC")
+        ln_ = D.line(s, ax0, y - .04, ax0, yl + .02, "D98E04", 1.25)
+        ln_.line.dash_style = MSO_LINE_DASH_STYLE.DASH
     for ln in sl["lanes"]:
         if ln.get("group"):
             # group header in the label column only, plain type, wrapping on two lines when needed
@@ -1836,12 +1844,12 @@ def k_envplan(D, sl, ctx):
         if ln.get("note"):  # no date yet: say it on the chart
             D.text(s, gx0 + .05, y + .02, 4, .2, ln["note"], size=6.8, color=GREY)
         for it in ln["items"]:
-            col = {"ink": INK, "grey": "9A9A9A", "light": "CFCFCF", "red": RED, "green": "1E6B3A", "mid": "5A5A5A"}.get(it.get("c", "ink"), INK)
+            col = {"ink": INK, "grey": "9A9A9A", "light": "CFCFCF", "red": RED, "green": "1E6B3A", "mid": "5A5A5A", "orange": "D98E04"}.get(it.get("c", "ink"), INK)
             if it.get("date"):
                 cx = X(d(it["date"]))
                 D.rect(s, cx - .06, y + .05, .12, .12, col, None, .75, MSO_SHAPE.DIAMOND)
                 lab = it.get("label", "")
-                lc = col if it.get("c") in ("red", "green") else GREY
+                lc = "B87700" if it.get("c") == "orange" else col if it.get("c") in ("red", "green") else GREY
                 if it.get("side") == "l":
                     D.text(s, cx - 2.3, y + .17, 2.25, .2, lab, size=6.8, color=lc, align="r")
                 else:
@@ -1859,6 +1867,8 @@ def k_envplan(D, sl, ctx):
     elif a <= t <= z:
         D.line(s, X(t), top + .36, X(t), y, RED, .75)
         D.text(s, X(t) - .5, y, 1.0, .2, "Today, " + t.strftime("%d/%m"), size=7, color=RED, align="c")
+    for al in ([] if co else sl.get("alerts", [])):  # the reason of the red thread, under the chart, from the line
+        D.text(s, X(d(al["date"])) + .05, y, W - MX - X(d(al["date"])) - .05, .3, al["label"], size=7, color="B87700", light=False, line=1.05)
     cards = sl.get("cards", [])
     if cards:  # one card per environment, one pastille per line
         n = len(cards); gap = .3; cw = (W - 2 * MX - (n - 1) * gap) / n
